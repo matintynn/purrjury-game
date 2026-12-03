@@ -1,9 +1,10 @@
 import Avatar from '../components/Avatar.jsx';
+import { ClueLine } from '../components/Clues.jsx';
 
 const votesText = (n = 0) => n + (n === 1 ? ' vote' : ' votes');
 
 export default function Results({ ctx, onLeave }) {
-  const { g, view, players, isHost, accent, act, error, busy, nameOf, avatarOf } = ctx;
+  const { g, view, players, isHost, accent, act, error, busy, nameOf, avatarOf, cluesOf } = ctx;
   const r = g.results;
   const majorityWin = r.outcome === 'majority';
   const eliminatedName = nameOf(r.eliminatedId);
@@ -48,6 +49,7 @@ export default function Results({ ctx, onLeave }) {
               <Avatar config={p.avatar} size={30} label={p.name + "'s avatar"} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 800 }}>{p.name}{p.id === r.undercoverId ? '  (undercover)' : ''}</div>
+                <ClueLine clues={cluesOf(p.id)} style={{ marginTop: 3 }} />
                 <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>Voted by: {voters.length ? voters.join(', ') : 'nobody'}</div>
               </div>
               <span style={{ fontWeight: 800, flex: 'none' }}>{votesText(g.counts[p.id])}</span>

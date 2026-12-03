@@ -1,9 +1,16 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import { ClueLine } from '../components/Clues.jsx';
 
 export default function Describe({ ctx }) {
-  const { g, me, accent, act, error, busy, nameOf, avatarOf } = ctx;
+  const { g, me, accent, act, error, busy, nameOf, avatarOf, cluesOf } = ctx;
   const [peek, setPeek] = useState(false);
+  const [clue, setClue] = useState('');
+  const submitClue = async (e) => {
+    e.preventDefault();
+    const res = await act('turn:done', { clue });
+    if (!res.error) setClue('');
+  };
   const speaker = g.sequence[g.turn];
   const isMyTurn = speaker === me.id;
   const doneCount = Object.keys(g.done).length;
@@ -20,7 +27,7 @@ export default function Describe({ ctx }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Avatar config={avatarOf(speaker)} size={52} label={nameOf(speaker) + "'s avatar"} />
           <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.2 }}>
-            {isMyTurn ? "It's your turn! Describe your word out loud." : 'Waiting for ' + nameOf(speaker) + ' to describe.'}
+            {isMyTurn ? "It's your turn! Type a short clue for your word." : 'Waiting for ' + nameOf(speaker) + ' to describe.'}
           </div>
         </div>
       </div>
@@ -33,14 +40,24 @@ export default function Describe({ ctx }) {
             <div key={id} className="row" style={{ padding: '9px 10px', background: now ? accent : g.done[id] ? 'var(--chip-idle)' : '#221d3a', color: now ? 'var(--ink)' : 'var(--cream)' }}>
               <div className="num">{i + 1}</div>
               <Avatar config={avatarOf(id)} size={30} label={nameOf(id) + "'s avatar"} />
-              <div className="ellipsis" style={{ flex: 1, fontWeight: 800, fontSize: 15 }}>{nameOf(id)}{id === me.id ? ' (you)' : ''}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="ellipsis" style={{ fontWeight: 800, fontSize: 15 }}>{nameOf(id)}{id === me.id ? ' (you)' : ''}</div>
+                <ClueLine clues={cluesOf(id)} style={{ opacity: 0.85, marginTop: 2 }} />
+              </div>
               <div style={{ fontWeight: 700, fontSize: 12, flex: 'none' }}>{g.done[id] ? 'Done ✓' : now ? 'Speaking' : 'Waiting'}</div>
             </div>
           );
         })}
       </div>
 
-      {isMyTurn && <button onClick={() => act('turn:done')} disabled={busy} className="btn" style={{ background: accent }}>Done, next player</button>}
+      {isMyTurn && (
+        <form onSubmit={submitClue} className="card stack" style={{ gap: 10 }}>
+          <label htmlFor="pj-clue" style={{ color: 'var(--cream)', fontWeight: 800 }}>Your clue</label>
+          <input id="pj-clue" value={clue} onChange={(e) => setClue(e.target.value)} maxLength={60} autoComplete="off" autoFocus
+            placeholder="One short clue. Don't say your word!" />
+          <button type="submit" className="btn" style={{ background: accent }} disabled={busy || !clue.trim()}>Submit clue</button>
+        </form>
+      )}
       {error && <div role="alert" className="error">{error}</div>}
 
       <div className="card stack" style={{ gap: 10 }}>

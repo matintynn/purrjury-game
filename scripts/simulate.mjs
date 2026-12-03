@@ -68,14 +68,21 @@ async function playToVote(players, start = true) {
     for (let i = 0; i < seq.length; i++) {
       const speaker = players.find((p) => p.state.me === seq[i]);
       const other = players.find((p) => p !== speaker);
-      assert.match((await other.send('turn:done')).error, /not your turn/);
-      assert.ok((await speaker.send('turn:done')).ok);
+      assert.match((await other.send('turn:done', { clue: 'sneaky' })).error, /not your turn/);
+      if (round === 1 && i === 0) {
+        assert.match((await speaker.send('turn:done', { clue: '   ' })).error, /Type a short clue/);
+        const word = speaker.state.game.myWord;
+        assert.match((await speaker.send('turn:done', { clue: 'totally ' + word.toUpperCase() + '!!' })).error, /can't contain your word/);
+      }
+      assert.ok((await speaker.send('turn:done', { clue: 'clue ' + round + '-' + i })).ok);
       await wait(20);
     }
     if (round === 1) assert.equal(host.state.game.round, 2);
   }
   await Promise.all(players.map((p) => p.until((s) => s.screen === 'discuss')));
   ok('two describe rounds → discuss');
+  for (const p of players) assert.equal(p.state.game.clues.length, players.length * 2);
+  ok('each turn needs a clue (not empty, not your own word); every phone sees all clues');
   assert.match((await players[1].send('vote:open')).error, /Room Master/);
   assert.ok((await host.send('vote:open')).ok);
   await Promise.all(players.map((p) => p.until((s) => s.screen === 'vote')));

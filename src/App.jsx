@@ -78,6 +78,8 @@ export default function App() {
       isHost: !!(me && me.host),
       nameOf: (id) => (find(id) ? find(id).name : '?'),
       avatarOf: (id) => (find(id) ? find(id).avatar : DEFAULT_AVATAR),
+      // Typed clues, in round order, so remote players can follow along.
+      cluesOf: (id) => ((view.game && view.game.clues) || []).filter((c) => c.playerId === id).map((c) => c.text),
     };
   }, [view, busy, act, error]);
 

@@ -1,4 +1,4 @@
-/* Word bank: the exact 10 pairs from the prototype. Ask before changing. */
+/* Word bank: the 10 original pairs from the prototype, plus a 30-pair party pack. Ask before changing. */
 export const WORD_BANK = [
   { category: 'Food', majority: 'Pizza', undercover: 'Burger' },
   { category: 'Animals', majority: 'Cat', undercover: 'Dog' },
@@ -10,4 +10,36 @@ export const WORD_BANK = [
   { category: 'Clothing', majority: 'Sneakers', undercover: 'Boots' },
   { category: 'Places', majority: 'Beach', undercover: 'Swimming Pool' },
   { category: 'Entertainment', majority: 'Movie', undercover: 'TV Show' },
+
+  /* Party pack: Gen-Z, playful, not too serious. */
+  { category: 'Gen-Z Slang', majority: 'Rizz', undercover: 'Aura' },
+  { category: 'Gen-Z Slang', majority: 'Slay', undercover: 'Serve' },
+  { category: 'Gen-Z Slang', majority: 'Cringe', undercover: 'Awkward' },
+  { category: 'Gen-Z Slang', majority: 'Main character', undercover: 'Side character' },
+  { category: 'Social Media', majority: 'TikTok', undercover: 'YouTube Shorts' },
+  { category: 'Social Media', majority: 'Selfie', undercover: 'Photo dump' },
+  { category: 'Internet', majority: 'Meme', undercover: 'GIF' },
+  { category: 'Internet', majority: 'Influencer', undercover: 'Streamer' },
+  { category: 'Texting', majority: 'Ghosting', undercover: 'Leaving on read' },
+  { category: 'Texting', majority: 'Group chat', undercover: 'Discord server' },
+  { category: 'Drinks', majority: 'Bubble tea', undercover: 'Iced coffee' },
+  { category: 'Snacks', majority: 'Hot Cheetos', undercover: 'Takis' },
+  { category: 'Brunch', majority: 'Avocado toast', undercover: 'Açaí bowl' },
+  { category: 'Fast Food', majority: 'Chicken nuggets', undercover: 'Chicken wings' },
+  { category: 'Animals', majority: 'Capybara', undercover: 'Guinea pig' },
+  { category: 'Dogs', majority: 'Corgi', undercover: 'Shiba Inu' },
+  { category: 'Video Games', majority: 'Minecraft', undercover: 'Roblox' },
+  { category: 'Fashion', majority: 'Crocs', undercover: 'Slides' },
+  { category: 'Comfy Clothes', majority: 'Hoodie', undercover: 'Onesie' },
+  { category: 'Hats', majority: 'Bucket hat', undercover: 'Beanie' },
+  { category: 'Music', majority: 'Karaoke', undercover: 'Shower singing' },
+  { category: 'Live Music', majority: 'Concert', undercover: 'Music festival' },
+  { category: 'Hangouts', majority: 'Sleepover', undercover: 'Camping trip' },
+  { category: 'Spooky Fun', majority: 'Escape room', undercover: 'Haunted house' },
+  { category: 'Awkward Moments', majority: 'Sneeze', undercover: 'Hiccup' },
+  { category: 'Tech', majority: 'AirPods', undercover: 'Headphones' },
+  { category: 'Tech Panic', majority: 'Low battery', undercover: 'No Wi-Fi' },
+  { category: 'Monsters', majority: 'Zombie', undercover: 'Vampire' },
+  { category: 'Fantasy', majority: 'Mermaid', undercover: 'Unicorn' },
+  { category: 'School', majority: 'Group project', undercover: 'Pop quiz' },
 ];

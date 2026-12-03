@@ -26,6 +26,7 @@ export function makeRoomCode(taken = new Set()) {
 const EMPTY_GAME = {
   category: '', majority: '', undercover: '', undercoverId: null, sequence: [],
   round: 1, turn: 0, done: {}, revealed: {}, viewing: null, votes: {}, counts: {},
+  clues: [], // [{ round, playerId, text }] public: everyone sees them, so remote players can follow
   candidates: null, tieCount: 0, eliminatedId: null, outcome: null,
 };
 
@@ -181,10 +182,19 @@ export function releaseViewing(room, id) {
 }
 
 /* ---------- description rounds ---------- */
-export function completeTurn(room, id) {
+export const CLUE_MAX = 60;
+const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+
+export function completeTurn(room, id, clue) {
   requireScreen(room, 'describe');
   const g = room.game;
   if (g.sequence[g.turn] !== id) fail("It's not your turn.");
+  const text = cleanText(clue, CLUE_MAX);
+  if (!text) fail('Type a short clue first.');
+  // Only the player's own word is checked, so the error can't leak anything about the other word.
+  const own = g.undercoverId === id ? g.undercover : g.majority;
+  if (norm(text).includes(norm(own))) fail("Your clue can't contain your word!");
+  g.clues = [...g.clues, { round: g.round, playerId: id, text }];
   const done = { ...g.done, [id]: true };
   const next = g.turn + 1;
   if (next < g.sequence.length) { g.done = done; g.turn = next; return; }
@@ -273,6 +283,7 @@ export function viewFor(room, pid) {
       myVote: g.votes[pid] || null,
       candidates: g.candidates,
       tieCount: g.tieCount,
+      clues: g.clues,
       counts: screen === 'tie' || screen === 'results' ? g.counts : {},
       // Only this player's own word, never the other word.
       myWord: showsWord ? (g.undercoverId === pid ? g.undercover : g.majority) : null,

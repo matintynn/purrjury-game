@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import { ClueLine } from '../components/Clues.jsx';
 
 /* Secret ballot: the pick stays on this phone until it is locked in. */
 export default function Vote({ ctx }) {
-  const { g, me, players, accent, act, error, busy, nameOf, avatarOf } = ctx;
+  const { g, me, players, accent, act, error, busy, nameOf, avatarOf, cluesOf } = ctx;
   const [ballot, setBallot] = useState(null);
   const total = players.length;
   const votesIn = g.votedIds.length;
@@ -30,7 +31,10 @@ export default function Vote({ ctx }) {
             <button key={id} onClick={() => setBallot(id)} className="row" aria-pressed={ballot === id}
               style={{ textAlign: 'left', color: 'var(--ink)', background: ballot === id ? accent : '#fffaf0', fontSize: 16, fontWeight: 800, boxShadow: '0 3px 0 var(--card-shadow)' }}>
               <Avatar config={avatarOf(id)} size={34} label={nameOf(id) + "'s avatar"} />
-              <span style={{ flex: 1 }}>{nameOf(id)}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                {nameOf(id)}
+                <ClueLine clues={cluesOf(id)} style={{ opacity: 0.75, marginTop: 2 }} />
+              </span>
               <span style={{ fontSize: 15 }}>{ballot === id ? '✓' : ''}</span>
             </button>
           ))}
