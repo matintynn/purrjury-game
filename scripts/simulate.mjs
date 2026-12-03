@@ -126,10 +126,12 @@ try {
   await a.until((s) => s.room.players.length === 4);
   assert.equal(a.state.room.players.find((p) => p.name === 'Di').avatar.preset, undefined);
   ok('a saved character that is already taken is dropped on join');
+  const extras = ['Ev', 'Fy', 'Gu', 'Hal'].map((n) => client(n));
+  for (const x of extras) assert.ok((await x.send('room:join', { code, name: x.label })).ok);
+  await a.until((s) => s.room.players.length === 8);
   assert.match((await e.send('room:join', { code, name: 'Ed' })).error, /That room is full/);
-  ok('5th player sees "That room is full."');
-  assert.ok((await d.send('room:leave')).ok);
-  await d.until((s) => s === null);
+  ok('8 players fit; the 9th sees "That room is full."');
+  for (const x of [d, ...extras]) { assert.ok((await x.send('room:leave')).ok); await x.until((s) => s === null); x.s.disconnect(); }
   await a.until((s) => s.room.players.length === 3);
   ok('leave room from lobby');
 
@@ -187,6 +189,27 @@ try {
   await a.until((s) => s.room.players.length === 2, 3000);
   ok('seat freed after the grace period');
   a.s.disconnect(); c.s.disconnect(); e.s.disconnect(); d.s.disconnect();
+
+  console.log('8-player game');
+  const eight = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'].map((n) => client(n));
+  await eight[0].until((s) => s === null);
+  assert.ok((await eight[0].send('room:create', { name: 'P1' })).ok);
+  await eight[0].until((s) => s && s.room);
+  const code8 = eight[0].state.room.code;
+  for (const p of eight.slice(1)) assert.ok((await p.send('room:join', { code: code8, name: p.label })).ok);
+  await eight[0].until((s) => s.room.players.length === 8);
+  for (const p of eight) assert.ok((await p.send('player:ready')).ok);
+  await eight[0].until((s) => s.room.players.every((p) => p.ready));
+  await playToVote(eight);
+  const target = eight[1].state.me;
+  for (const p of eight) assert.ok((await p.send('vote:lock', { targetId: p === eight[1] ? eight[0].state.me : target })).ok);
+  await Promise.all(eight.map((p) => p.until((s) => s.screen === 'results')));
+  assert.equal(eight[0].state.game.results.eliminatedId, target);
+  eight.forEach(assertPrivate);
+  const undercovers = new Set(eight.map((p) => p.seen.find((st) => st && st.game && st.game.myWord)?.game.myWord));
+  assert.equal(undercovers.size, 2);
+  ok('8 players play a full game; exactly two different words dealt, each phone saw only its own');
+  eight.forEach((p) => p.s.disconnect());
 
   console.log('Vote resolution unit');
   const res = resolveVotes({ candidates: null, tieCount: 0, undercoverId: 'x' }, { x: 'y', y: 'x', z: 'x' }, [{ id: 'x' }, { id: 'y' }, { id: 'z' }]);

@@ -1,0 +1,13 @@
+# Render Blueprint: one free web service that serves the game screens and the real-time server.
+# Render dashboard → New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: purrjury
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 20
