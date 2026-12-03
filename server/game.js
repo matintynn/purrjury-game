@@ -1,0 +1,301 @@
+/* PURRJURY game rules. Mirrors reference/Table.dc.html (room, game, screen).
+   The server is authoritative: every action here runs on the server only. */
+import { WORD_BANK } from './wordBank.js';
+import {
+  DEFAULT_AVATAR, COLORS, FACES, EYES, BROWS, NOSE, MOUTH, HAIR, HATS,
+} from '../avatar/avatarParts.js';
+
+export const MIN_PLAYERS = 3;
+export const MAX_PLAYERS = 4;
+const ROOM_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export class GameError extends Error {}
+const fail = (msg) => { throw new GameError(msg); };
+
+const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+
+export function makeRoomCode(taken = new Set()) {
+  for (;;) {
+    let s = '';
+    for (let i = 0; i < 3; i++) s += ROOM_LETTERS[Math.floor(Math.random() * ROOM_LETTERS.length)];
+    for (let i = 0; i < 3; i++) s += Math.floor(Math.random() * 10);
+    if (!taken.has(s)) return s;
+  }
+}
+
+const EMPTY_GAME = {
+  category: '', majority: '', undercover: '', undercoverId: null, sequence: [],
+  round: 1, turn: 0, done: {}, revealed: {}, viewing: null, votes: {}, counts: {},
+  candidates: null, tieCount: 0, eliminatedId: null, outcome: null,
+};
+
+/* ---------- avatar validation (only known parts are stored) ---------- */
+const AVATAR_OPTIONS = {
+  face: FACES, skin: COLORS.skin, eyes: EYES, brows: BROWS, nose: NOSE,
+  mouth: MOUTH, hair: HAIR, hairColor: COLORS.hair, accessory: HATS,
+};
+/* Placeholder characters (public/placeholder-avatar/avatar-01..12.png). One per player per room. */
+export const PRESETS = Array.from({ length: 12 }, (_, i) => 'avatar-' + String(i + 1).padStart(2, '0'));
+
+export function cleanAvatar(input) {
+  const out = { ...DEFAULT_AVATAR };
+  if (!input || typeof input !== 'object') return out;
+  if (PRESETS.includes(input.preset)) out.preset = input.preset;
+  for (const key of Object.keys(AVATAR_OPTIONS)) {
+    const v = input[key];
+    if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(AVATAR_OPTIONS[key], v)) out[key] = v;
+  }
+  return out;
+}
+
+const cleanText = (s, max) => (typeof s === 'string' ? s.trim().replace(/\s+/g, ' ').slice(0, max) : '');
+
+/* ---------- room + lobby ---------- */
+export function createRoom({ code, roomName, name, playerId, avatar }) {
+  const n = cleanText(name, 16);
+  if (!n) fail('Type your player name first.');
+  return {
+    code,
+    name: cleanText(roomName, 24) || 'Game night',
+    players: [{ id: playerId, name: n, host: true, ready: false, avatar: cleanAvatar(avatar), avatarDone: false, connected: true }],
+    game: null,
+    screen: 'lobby',
+    notice: '',
+    lastPair: null,
+  };
+}
+
+export function joinRoom(room, { code, name, playerId, avatar }) {
+  const n = cleanText(name, 16);
+  const c = cleanText(code, 6).toUpperCase();
+  if (!n) fail('Enter your player name so everyone knows who you are.');
+  if (!c) fail('Enter the room code from the Room Master.');
+  if (!room) fail('No room called ' + c + ' is open. Check the code.');
+  if (room.game) fail('A game is already running. Wait for the next lobby.');
+  if (room.players.length >= MAX_PLAYERS) fail('That room is full.');
+  if (room.players.some((p) => p.name.toLowerCase() === n.toLowerCase())) fail('Someone already has that name.');
+  const av = cleanAvatar(avatar);
+  if (av.preset && room.players.some((p) => p.avatar.preset === av.preset)) delete av.preset;
+  room.players.push({ id: playerId, name: n, host: false, ready: false, avatar: av, avatarDone: false, connected: true });
+  room.notice = '';
+}
+
+/* Removes a player. Returns true when the room is now empty. */
+export function removePlayer(room, playerId) {
+  const leaving = room.players.find((p) => p.id === playerId);
+  if (!leaving) return room.players.length === 0;
+  room.players = room.players.filter((p) => p.id !== playerId);
+  if (room.players.length === 0) return true;
+  if (leaving.host) room.players[0].host = true;
+  // A running round can't continue without one of its players.
+  if (room.game && room.screen !== 'results') {
+    room.game = null;
+    room.screen = 'lobby';
+    room.players.forEach((p) => { p.ready = false; });
+    room.notice = leaving.name + ' left, so the round ended.';
+  } else if (room.screen === 'results') {
+    // Keep the results on screen, but nobody can be voted on any more.
+    room.notice = leaving.name + ' left the room.';
+  } else {
+    room.notice = leaving.name + ' left the room.';
+  }
+  return false;
+}
+
+const player = (room, id) => room.players.find((p) => p.id === id) || fail('You are not in this room.');
+const requireHost = (room, id) => { if (!player(room, id).host) fail('Only the Room Master can do that.'); };
+const requireScreen = (room, ...screens) => { if (!screens.includes(room.screen)) fail('That step is over.'); };
+
+export function setAvatar(room, id, avatar) {
+  requireScreen(room, 'lobby');
+  if (room.game) fail('A game is already running.');
+  const av = cleanAvatar(avatar);
+  if (av.preset && room.players.some((p) => p.id !== id && p.avatar.preset === av.preset)) {
+    fail('Someone already picked that character. Choose another one.');
+  }
+  player(room, id).avatar = av;
+}
+
+export function saveAvatar(room, id, avatar) {
+  setAvatar(room, id, avatar);
+  if (!player(room, id).avatar.preset) fail('Pick a character first.');
+  player(room, id).avatarDone = true;
+}
+
+export function toggleReady(room, id) {
+  if (room.game) fail('A game is already running.');
+  const p = player(room, id);
+  p.ready = !p.ready;
+  room.notice = '';
+}
+
+export function startGame(room, id) {
+  requireHost(room, id);
+  if (room.screen !== 'lobby' && room.screen !== 'results') fail('A game is already running.');
+  if (room.players.length < MIN_PLAYERS) fail('You need at least ' + MIN_PLAYERS + ' players.');
+  if (room.screen === 'lobby' && !room.players.every((p) => p.ready)) fail('Everyone has to tap Ready first.');
+
+  // New pair every game: avoid repeating the previous one.
+  const choices = WORD_BANK.filter((w) => w !== room.lastPair);
+  const pair = pickOne(choices);
+  const ids = room.players.map((p) => p.id);
+  const undercoverId = pickOne(ids);
+  const start = Math.floor(Math.random() * ids.length);
+  const sequence = ids.slice(start).concat(ids.slice(0, start));
+  room.lastPair = pair;
+  room.notice = '';
+  room.game = {
+    ...EMPTY_GAME,
+    category: pair.category, majority: pair.majority, undercover: pair.undercover,
+    undercoverId, sequence,
+  };
+  room.screen = 'reveal';
+}
+
+/* ---------- secret words: only one phone may show its word at a time ---------- */
+export function showWord(room, id) {
+  requireScreen(room, 'reveal');
+  const g = room.game;
+  if (g.revealed[id]) fail('You already saw your word.');
+  if (g.viewing && g.viewing !== id) {
+    fail(player(room, g.viewing).name + ' is looking at their word. Wait a moment.');
+  }
+  g.viewing = id;
+}
+
+export function hideWord(room, id) {
+  requireScreen(room, 'reveal');
+  const g = room.game;
+  if (g.viewing !== id) fail('Tap Reveal my word first.');
+  g.viewing = null;
+  g.revealed = { ...g.revealed, [id]: true };
+  if (room.players.every((p) => g.revealed[p.id])) {
+    g.turn = 0; g.round = 1; g.done = {};
+    room.screen = 'describe';
+  }
+}
+
+/* Frees the word lock if the viewer drops off. */
+export function releaseViewing(room, id) {
+  if (room.game && room.game.viewing === id) room.game.viewing = null;
+}
+
+/* ---------- description rounds ---------- */
+export function completeTurn(room, id) {
+  requireScreen(room, 'describe');
+  const g = room.game;
+  if (g.sequence[g.turn] !== id) fail("It's not your turn.");
+  const done = { ...g.done, [id]: true };
+  const next = g.turn + 1;
+  if (next < g.sequence.length) { g.done = done; g.turn = next; return; }
+  if (g.round === 1) { g.done = {}; g.turn = 0; g.round = 2; return; }
+  g.done = done; g.turn = next;
+  room.screen = 'discuss';
+}
+
+/* ---------- voting ---------- */
+export function startVote(room, id) {
+  requireHost(room, id);
+  requireScreen(room, 'discuss');
+  Object.assign(room.game, { votes: {}, counts: {}, candidates: null, tieCount: 0 });
+  room.screen = 'vote';
+}
+
+export function startTieVote(room, id) {
+  requireHost(room, id);
+  requireScreen(room, 'tie');
+  room.game.votes = {};
+  room.screen = 'vote';
+}
+
+/* Pure vote resolution, same as the prototype. */
+export function resolveVotes(g, votes, players) {
+  if (Object.keys(votes).length < players.length) return { game: { ...g, votes }, screen: 'vote' };
+  const pool = g.candidates || players.map((p) => p.id);
+  const counts = {};
+  pool.forEach((pid) => { counts[pid] = 0; });
+  Object.keys(votes).forEach((voterId) => {
+    const target = votes[voterId];
+    if (counts[target] !== undefined) counts[target] += 1;
+  });
+  const max = Math.max(...pool.map((pid) => counts[pid]));
+  const top = pool.filter((pid) => counts[pid] === max);
+  if (top.length === 1) {
+    const eliminatedId = top[0];
+    const outcome = eliminatedId === g.undercoverId ? 'majority' : 'undercover';
+    return { game: { ...g, votes, counts, eliminatedId, outcome }, screen: 'results' };
+  }
+  return { game: { ...g, votes, counts, candidates: top, tieCount: g.tieCount + 1 }, screen: 'tie' };
+}
+
+export function lockVote(room, id, targetId) {
+  requireScreen(room, 'vote');
+  const g = room.game;
+  player(room, id);
+  if (g.votes[id]) fail('Your vote is already locked in.');
+  const pool = g.candidates || room.players.map((p) => p.id);
+  if (targetId === id) fail("You can't vote for yourself.");
+  if (!pool.includes(targetId)) fail('Pick someone on the ballot.');
+  const next = resolveVotes(g, { ...g.votes, [id]: targetId }, room.players);
+  room.game = next.game;
+  room.screen = next.screen;
+}
+
+/* ---------- replay ---------- */
+export function playAgain(room, id) {
+  requireHost(room, id);
+  requireScreen(room, 'results');
+  startGame(room, id);
+}
+
+export function backToLobby(room, id) {
+  requireHost(room, id);
+  requireScreen(room, 'results');
+  room.game = null;
+  room.screen = 'lobby';
+}
+
+/* ---------- what one player is allowed to see ---------- */
+export function viewFor(room, pid) {
+  const g = room.game;
+  const screen = room.screen;
+  let game = null;
+  if (g) {
+    const showsWord = screen === 'reveal' ? g.viewing === pid && !g.revealed[pid] : true;
+    game = {
+      sequence: g.sequence,
+      round: g.round,
+      turn: g.turn,
+      done: g.done,
+      revealed: g.revealed,
+      viewing: g.viewing,
+      votedIds: Object.keys(g.votes),
+      myVote: g.votes[pid] || null,
+      candidates: g.candidates,
+      tieCount: g.tieCount,
+      counts: screen === 'tie' || screen === 'results' ? g.counts : {},
+      // Only this player's own word, never the other word.
+      myWord: showsWord ? (g.undercoverId === pid ? g.undercover : g.majority) : null,
+      results: screen === 'results' ? {
+        category: g.category,
+        majority: g.majority,
+        undercover: g.undercover,
+        undercoverId: g.undercoverId,
+        eliminatedId: g.eliminatedId,
+        outcome: g.outcome,
+        votes: g.votes,
+      } : null,
+    };
+  }
+  return {
+    me: pid,
+    room: {
+      code: room.code,
+      name: room.name,
+      players: room.players.map(({ id, name, host, ready, avatar, avatarDone, connected }) => ({ id, name, host, ready, avatar, avatarDone, connected })),
+    },
+    screen,
+    notice: room.notice,
+    game,
+  };
+}

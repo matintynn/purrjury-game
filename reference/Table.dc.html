@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Undercover - four phones, one game</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Caveat:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#1d1830}
+.board{font-family:'Bricolage Grotesque',system-ui,sans-serif;color:#fdf6e3;box-sizing:border-box;width:1800px;height:1000px;padding:28px 36px;background-color:#1d1830;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:22px 22px;overflow:hidden}
+.scr{font-family:'Bricolage Grotesque',system-ui,sans-serif;color:#fdf6e3;box-sizing:border-box;width:390px;height:844px;overflow-y:auto;overflow-x:hidden;padding:50px 16px 24px;background-color:#1d1830;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:22px 22px;border-radius:40px}
+.scr::-webkit-scrollbar{display:none}
+.scr button{font:inherit;cursor:pointer;border:0}
+.scr button:disabled{cursor:not-allowed;opacity:.45}
+.scr input{font:inherit;font-size:17px;padding:13px 14px;border-radius:14px;border:2px solid #4a4270;background:#15112a;color:#fdf6e3;width:100%;box-sizing:border-box}
+.scr input::placeholder{color:#8d85b3}
+.card{background:#2b2547;border-radius:20px;padding:18px;box-shadow:0 8px 0 #0e0b1c;box-sizing:border-box;width:100%}
+.btn{padding:14px 20px;border-radius:999px;font-weight:800;font-size:17px;color:#1d1830;width:100%;box-sizing:border-box;text-align:center}
+.ghost{padding:10px 14px;border-radius:999px;font-weight:700;font-size:14px;background:transparent;color:#c9c2e6;border:2px solid #4a4270!important}
+.chip{padding:8px 12px;border-radius:999px;font-weight:700;font-size:13px}
+.fade{animation:fadeUp .35s ease-out}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.paper{position:relative;background:#f7eed6;color:#2a1f14;padding:24px 16px;text-align:center;clip-path:polygon(0% 2%,4% 0%,9% 3%,15% 0%,22% 2%,30% 0%,38% 3%,45% 0%,53% 2%,61% 0%,70% 3%,78% 0%,86% 2%,93% 0%,100% 3%,98% 14%,100% 27%,98% 41%,100% 55%,97% 69%,100% 83%,98% 97%,100% 100%,91% 98%,82% 100%,73% 97%,64% 100%,55% 98%,46% 100%,37% 97%,28% 100%,19% 98%,10% 100%,3% 97%,0% 100%,2% 86%,0% 72%,2% 58%,0% 44%,3% 30%,0% 16%);box-shadow:0 10px 18px rgba(0,0,0,.35);transform:rotate(-1.5deg);animation:pop .45s cubic-bezier(.2,1.4,.4,1);box-sizing:border-box;width:100%}
+.paper::before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(35deg,rgba(120,90,40,.06) 0 2px,transparent 2px 9px),repeating-linear-gradient(-20deg,rgba(120,90,40,.05) 0 1px,transparent 1px 13px)}
+@keyframes pop{from{transform:scale(.7) rotate(-6deg);opacity:0}to{transform:rotate(-1.5deg);opacity:1}}
+.hand{font-family:Caveat,cursive}
+.bob{animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.bar{height:10px;border-radius:99px;background:#15112a;overflow:hidden}
+.bar>div{height:100%;background:linear-gradient(90deg,#ffc94d,#ff6b5b);transition:width .4s ease}
+.row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:14px;transition:background .25s;box-sizing:border-box;width:100%}
+.pill{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:5px 9px;border-radius:99px;background:#15112a;color:#c9c2e6}
+.stack{display:flex;flex-direction:column;gap:14px}
+</style>
+</helmet>
+
+<div class="board">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px">
+    <div style="font-weight:800;font-size:26px">Under<span style="color:{{ accent }}">cover</span> <span class="hand" style="font-size:24px;color:#b8b0d6;font-weight:600">four phones, one shared game</span></div>
+    <div style="color:#c9c2e6;font-size:14px;max-width:720px;text-align:right;line-height:1.4">Each phone is one player's screen. Actions on one phone show up on the others. Simulated on this page only: real phones need a backend to sync.</div>
+  </div>
+
+  <div style="display:flex;gap:22px;justify-content:center;align-items:flex-start">
+    <sc-for list="{{ phones }}" as="ph" hint-placeholder-count="4">
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:center">
+        <div class="hand" style="font-size:24px;color:{{ accent }}">{{ ph.label }}</div>
+        <div style="background:#07050f;border-radius:54px;padding:12px;box-shadow:0 16px 0 #0e0b1c">
+          <div class="scr">
+
+            <!-- CREATE (room master, before a room exists) -->
+            <sc-if value="{{ ph.showCreate }}" hint-placeholder-val="{{ false }}">
+              <div class="stack fade">
+                <div class="hand" style="font-size:24px;color:{{ accent }}">step one</div>
+                <h2 style="margin:0;font-size:32px;font-weight:800">Create a room</h2>
+                <label style="font-weight:700;font-size:15px;color:#c9c2e6">Room name</label>
+                <input value="{{ ph.roomNameDraft }}" onChange="{{ ph.onRoomName }}" placeholder="e.g. Friday game night" maxlength="24" autocomplete="off">
+                <label style="font-weight:700;font-size:15px;color:#c9c2e6">Your player name</label>
+                <input value="{{ ph.name }}" onChange="{{ ph.onName }}" placeholder="Your name" maxlength="16" autocomplete="off">
+                <sc-if value="{{ ph.hasError }}" hint-placeholder-val="{{ false }}"><div role="alert" style="color:#ff9a8f;font-weight:700;font-size:15px">{{ ph.error }}</div></sc-if>
+                <button onClick="{{ ph.createRoom }}" class="btn" style="background:{{ accent }}">Create room</button>
+              </div>
+            </sc-if>
+
+            <!-- JOIN (player, not yet in the room) -->
+            <sc-if value="{{ ph.showJoin }}" hint-placeholder-val="{{ false }}">
+              <div class="stack fade">
+                <div class="hand" style="font-size:24px;color:#3ecfb2">got a code?</div>
+                <h2 style="margin:0;font-size:32px;font-weight:800">Join a room</h2>
+                <label style="font-weight:700;font-size:15px;color:#c9c2e6">Your player name</label>
+                <input value="{{ ph.name }}" onChange="{{ ph.onName }}" placeholder="Your name" maxlength="16" autocomplete="off">
+                <label style="font-weight:700;font-size:15px;color:#c9c2e6">Room code</label>
+                <input value="{{ ph.joinCode }}" onChange="{{ ph.onJoinCode }}" placeholder="Code from the Room Master" maxlength="6" autocomplete="off" style="letter-spacing:.12em;text-transform:uppercase">
+                <sc-if value="{{ ph.noRoom }}" hint-placeholder-val="{{ false }}"><div style="color:#c9c2e6;font-size:14px">No room is open yet. The Room Master needs to create one first.</div></sc-if>
+                <sc-if value="{{ ph.hasError }}" hint-placeholder-val="{{ false }}"><div role="alert" style="color:#ff9a8f;font-weight:700;font-size:15px;line-height:1.4">{{ ph.error }}</div></sc-if>
+                <button onClick="{{ ph.joinRoom }}" class="btn" style="background:#3ecfb2">Join room</button>
+              </div>
+            </sc-if>
+
+            <!-- LATE (game already running) -->
+            <sc-if value="{{ ph.showLate }}" hint-placeholder-val="{{ false }}">
+              <div class="stack fade" style="text-align:center;align-items:center;margin-top:40px">
+                <div class="hand" style="font-size:28px;color:{{ accent }}">a game is running</div>
+                <div style="color:#c9c2e6;font-size:16px;line-height:1.5">Wait for the Room Master to open the next lobby, then join with the same code.</div>
+              </div>
+            </sc-if>
+
+            <!-- AVATAR BUILDER (joined players, before the lobby, and on demand) -->
+            <sc-if value="{{ ph.showAvatar }}" hint-placeholder-val="{{ false }}">
+              <div class="stack fade">
+                <div class="hand" style="font-size:24px;color:{{ accent }}">{{ ph.roomName }}</div>
+                <h2 style="margin:0;font-size:30px;font-weight:800">Make your character</h2>
+                <div style="color:#c9c2e6;font-size:14px;line-height:1.4">Other players see this next to your name.</div>
+
+                <div class="card" style="display:flex;justify-content:center;background:#fdf6e3">
+                  <dc-import name="Avatar" config="{{ ph.avatar }}" size="{{ 150 }}" hint-size="150px,195px"></dc-import>
+                </div>
+
+                <div class="card stack" style="gap:12px">
+                  <sc-for list="{{ ph.groups }}" as="gr" hint-placeholder-count="10">
+                    <div class="stack" style="gap:8px">
+                      <div style="font-weight:800;font-size:14px">{{ gr.title }}</div>
+                      <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <sc-for list="{{ gr.opts }}" as="o" hint-placeholder-count="3">
+                          <button onClick="{{ o.pick }}" class="chip" style="{{ o.style }}">{{ o.label }}</button>
+                        </sc-for>
+                      </div>
+                    </div>
+                  </sc-for>
+                </div>
+
+                <button onClick="{{ ph.saveAvatar }}" class="btn" style="background:{{ accent }}">Looks good, save</button>
+              </div>
+            </sc-if>
+
+            <!-- LOBBY -->
+            <sc-if value="{{ ph.showLobby }}" hint-placeholder-val="{{ false }}">
+              <div class="stack fade">
+                <div class="card stack" style="gap:8px;align-items:center;text-align:center">
+                  <div class="hand" style="font-size:24px;color:{{ accent }}">{{ ph.roomName }}</div>
+                  <div style="font-size:12px;color:#c9c2e6;font-weight:700;text-transform:uppercase;letter-spacing:.08em">Room code</div>
+                  <div style="font-size:36px;font-weight:800;letter-spacing:.12em;line-height:1.1">{{ ph.roomCode }}</div>
+                  <div style="display:flex;gap:8px">
+                    <button onClick="{{ ph.copyCode }}" class="ghost">{{ ph.copyLabel }}</button>
+                    <button onClick="{{ ph.editAvatar }}" class="ghost">Edit my character</button>
+                  </div>
+                </div>
+
+                <div class="card stack" style="gap:10px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <div style="font-size:21px;font-weight:800">Players</div>
+                    <div class="pill" style="background:{{ accent }};color:#1d1830">{{ ph.readyLabel }}</div>
+                  </div>
+                  <div class="bar"><div style="width: {{ ph.readyPct }}%"></div></div>
+                  <sc-for list="{{ ph.rows }}" as="r" hint-placeholder-count="2">
+                    <div class="row" style="background: {{ r.rowBg }}; color: {{ r.rowInk }}">
+                      <dc-import name="Avatar" config="{{ r.avatar }}" size="{{ 42 }}" hint-size="42px,55px"></dc-import>
+                      <div style="flex:1;min-width:0">
+                        <div style="font-weight:800;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.name }}</div>
+                        <div style="font-size:12px;opacity:.85">{{ r.badge }} · {{ r.statusText }}</div>
+                      </div>
+                      <button onClick="{{ r.toggle }}" disabled="{{ r.toggleDisabled }}" class="ghost" style="background:#fdf6e3;color:#1d1830;border:0!important;font-size:13px;padding:8px 10px;flex:none">{{ r.btnText }}</button>
+                    </div>
+                  </sc-for>
+                </div>
+
+                <sc-if value="{{ ph.hasError }}" hint-placeholder-val="{{ false }}"><div role="alert" style="color:#ff9a8f;font-weight:700;font-size:15px">{{ ph.error }}</div></sc-if>
+
+                <div class="card stack" style="align-items:center;text-align:center;gap:12px">
+                  <sc-if value="{{ ph.isHost }}" hint-placeholder-val="{{ true }}">
+                    <div style="display:flex;flex-direction:column;gap:12px;width:100%;align-items:center">
+                      <div style="color:#c9c2e6;font-size:15px">{{ ph.startHint }}</div>
+                      <button onClick="{{ ph.startGame }}" disabled="{{ ph.startDisabled }}" class="btn bob" style="background:{{ accent }};font-size:18px">Start game</button>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ ph.waitingHost }}" hint-placeholder-val="{{ false }}">
+                    <div style="color:#c9c2e6;font-size:15px">Tap Ready when you're set. The Room Master starts the game.</div>
+                  </sc-if>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- REVEAL: each player sees only their own word -->
+            <sc-if value="{{ ph.showReveal }}" hint-placeholder-val="{{ false }}">
+              <div class="fade card stack" style="align-items:center;text-align:center;padding:24px 16px;gap:16px">
+                <div style="font-weight:800;color:#c9c2e6;letter-spacing:.06em;text-transform:uppercase;font-size:12px">Secret words · {{ ph.revealCountText }}</div>
+                <dc-import name="Avatar" config="{{ ph.avatar }}" size="{{ 96 }}" hint-size="96px,125px"></dc-import>
+
+                <sc-if value="{{ ph.revealPrompt }}" hint-placeholder-val="{{ true }}">
+                  <div class="stack" style="align-items:center;gap:12px;width:100%">
+                    <div class="hand" style="font-size:24px;color:{{ accent }}">your secret word</div>
+                    <div style="color:#c9c2e6;font-size:15px">Nobody else should see this screen right now.</div>
+                    <button onClick="{{ ph.showWord }}" class="btn bob" style="background:{{ accent }};font-size:18px">Reveal my word</button>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ ph.revealPaper }}" hint-placeholder-val="{{ false }}">
+                  <div class="stack" style="align-items:center;gap:18px;width:100%">
+                    <div class="paper">
+                      <div class="hand" style="font-size:18px;color:#7a5a3a">psst, this is yours:</div>
+                      <div class="hand" style="font-size:46px;font-weight:700;line-height:1.1;margin-top:6px;word-break:break-word">{{ ph.myWord }}</div>
+                    </div>
+                    <button onClick="{{ ph.hideWord }}" class="btn" style="background:#fdf6e3">Hide word & done</button>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ ph.revealDone }}" hint-placeholder-val="{{ false }}">
+                  <div class="stack" style="align-items:center;gap:10px">
+                    <div class="hand" style="font-size:30px;color:#3ecfb2">got it!</div>
+                    <div style="color:#c9c2e6;font-size:15px">Your word is hidden. Waiting for everyone else to look at theirs.</div>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-if>
+
+            <!-- DESCRIBE -->
+            <sc-if value="{{ ph.showDescribe }}" hint-placeholder-val="{{ false }}">
+              <div class="fade stack">
+                <div class="card stack" style="gap:10px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <div class="hand" style="font-size:24px;color:{{ accent }}">{{ ph.roundLabel }}</div>
+                    <div class="pill">{{ ph.doneLabel }}</div>
+                  </div>
+                  <div class="bar"><div style="width: {{ ph.progressPct }}%"></div></div>
+                  <div style="display:flex;align-items:center;gap:12px">
+                    <dc-import name="Avatar" config="{{ ph.speakerAvatar }}" size="{{ 52 }}" hint-size="52px,68px"></dc-import>
+                    <div style="font-size:22px;font-weight:800;line-height:1.2">{{ ph.turnText }}</div>
+                  </div>
+                </div>
+
+                <div class="card stack" style="gap:8px">
+                  <div style="font-weight:800;font-size:12px;color:#c9c2e6;text-transform:uppercase;letter-spacing:.06em">Turn order (counterclockwise)</div>
+                  <sc-for list="{{ ph.turnRows }}" as="t" hint-placeholder-count="3">
+                    <div class="row" style="background: {{ t.rowBg }}; color: {{ t.rowInk }}; padding:9px 10px">
+                      <div style="width:26px;height:26px;border-radius:50%;background:#15112a;color:#fdf6e3;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;flex:none">{{ t.n }}</div>
+                      <dc-import name="Avatar" config="{{ t.avatar }}" size="{{ 30 }}" hint-size="30px,39px"></dc-import>
+                      <div style="flex:1;font-weight:800;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ t.name }}</div>
+                      <div style="font-weight:700;font-size:12px;flex:none">{{ t.statusText }}</div>
+                    </div>
+                  </sc-for>
+                </div>
+
+                <sc-if value="{{ ph.isMyTurn }}" hint-placeholder-val="{{ false }}">
+                  <button onClick="{{ ph.completeTurn }}" class="btn" style="background:{{ accent }}">{{ ph.nextTurnLabel }}</button>
+                </sc-if>
+
+                <div class="card stack" style="gap:10px">
+                  <button onClick="{{ ph.togglePeek }}" class="ghost" style="align-self:center">{{ ph.peekLabel }}</button>
+                  <sc-if value="{{ ph.peek }}" hint-placeholder-val="{{ false }}">
+                    <div class="paper"><div class="hand" style="font-size:36px;font-weight:700">{{ ph.myWord }}</div></div>
+                  </sc-if>
+                </div>
+              </div>
+            </sc-if>
+
+            <!-- DISCUSS -->
+            <sc-if value="{{ ph.showDiscuss }}" hint-placeholder-val="{{ false }}">
+              <div class="fade card stack" style="align-items:center;text-align:center;padding:24px 16px">
+                <div class="hand" style="font-size:24px;color:{{ accent }}">both rounds are done</div>
+                <h2 style="margin:0;font-size:34px;font-weight:800;line-height:1.05">Final discussion</h2>
+                <p style="margin:0;color:#c9c2e6;font-size:15px;line-height:1.5">Talk it out in person. Who sounded off? Then the Room Master opens voting.</p>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">
+                  <sc-for list="{{ ph.allNames }}" as="nm" hint-placeholder-count="3">
+                    <span class="pill" style="font-size:13px;text-transform:none;letter-spacing:0;padding:5px 10px 5px 5px;background:#15112a;color:#fdf6e3;display:inline-flex;align-items:center;gap:6px"><dc-import name="Avatar" config="{{ nm.avatar }}" size="{{ 26 }}" hint-size="26px,34px"></dc-import>{{ nm.name }}</span>
+                  </sc-for>
+                </div>
+                <sc-if value="{{ ph.isHost }}" hint-placeholder-val="{{ true }}">
+                  <button onClick="{{ ph.startVote }}" class="btn" style="background:{{ accent }}">Open voting</button>
+                </sc-if>
+                <sc-if value="{{ ph.waitingHost }}" hint-placeholder-val="{{ false }}">
+                  <div style="color:#c9c2e6;font-size:14px">Waiting for the Room Master to open voting…</div>
+                </sc-if>
+              </div>
+            </sc-if>
+
+            <!-- VOTE: secret ballot on this phone only -->
+            <sc-if value="{{ ph.showVote }}" hint-placeholder-val="{{ false }}">
+              <div class="fade card stack" style="padding:18px 14px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <div class="hand" style="font-size:24px;color:{{ accent }}">{{ ph.voteTitle }}</div>
+                  <div class="pill">{{ ph.voteProgress }}</div>
+                </div>
+                <div style="font-size:13px;color:#c9c2e6">{{ ph.voteNote }}</div>
+
+                <sc-if value="{{ ph.canVote }}" hint-placeholder-val="{{ true }}">
+                  <div class="stack" style="gap:8px">
+                    <div style="font-size:17px;font-weight:800">Who is undercover?</div>
+                    <sc-for list="{{ ph.options }}" as="opt" hint-placeholder-count="3">
+                      <button onClick="{{ opt.pick }}" class="row" style="text-align:left;font:inherit;color:#1d1830;background: {{ opt.bg }}; font-size:16px; font-weight:800; box-shadow: 0 3px 0 #0e0b1c">
+                        <dc-import name="Avatar" config="{{ opt.avatar }}" size="{{ 34 }}" hint-size="34px,44px"></dc-import>
+                        <span style="flex:1">{{ opt.name }}</span>
+                        <span style="font-size:15px">{{ opt.picked }}</span>
+                      </button>
+                    </sc-for>
+                    <button onClick="{{ ph.lockVote }}" disabled="{{ ph.lockDisabled }}" class="btn" style="background:#3ecfb2;margin-top:4px">Lock in my vote</button>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ ph.voteLocked }}" hint-placeholder-val="{{ false }}">
+                  <div class="stack" style="align-items:center;text-align:center;gap:8px;padding:12px 0">
+                    <div class="hand" style="font-size:28px;color:#3ecfb2">vote locked</div>
+                    <div style="color:#c9c2e6;font-size:15px">{{ ph.waitText }}</div>
+                  </div>
+                </sc-if>
+              </div>
+            </sc-if>
+
+            <!-- TIE -->
+            <sc-if value="{{ ph.showTie }}" hint-placeholder-val="{{ false }}">
+              <div class="fade card stack" style="align-items:center;text-align:center;padding:24px 16px">
+                <div class="hand" style="font-size:24px;color:{{ accent }}">{{ ph.tieLabel }}</div>
+                <h2 style="margin:0;font-size:34px;font-weight:800;line-height:1.05">It's a tie!</h2>
+                <div class="stack" style="gap:8px;width:100%">
+                  <sc-for list="{{ ph.tiedRows }}" as="td" hint-placeholder-count="2">
+                    <div class="row" style="background:#15112a;justify-content:space-between">
+                      <dc-import name="Avatar" config="{{ td.avatar }}" size="{{ 34 }}" hint-size="34px,44px"></dc-import>
+                      <span style="flex:1;font-weight:800;font-size:16px;text-align:left">{{ td.name }}</span>
+                      <span style="color:{{ accent }};font-weight:800">{{ td.votesText }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+                <p style="margin:0;color:#c9c2e6;font-size:14px;line-height:1.5">Discuss again. Then one more vote, only among the tied players.</p>
+                <sc-if value="{{ ph.isHost }}" hint-placeholder-val="{{ true }}">
+                  <button onClick="{{ ph.startTieVote }}" class="btn" style="background:{{ accent }}">Start tie-breaker vote</button>
+                </sc-if>
+                <sc-if value="{{ ph.waitingHost }}" hint-placeholder-val="{{ false }}">
+                  <div style="color:#c9c2e6;font-size:14px">Waiting for the Room Master to open the tie-breaker…</div>
+                </sc-if>
+              </div>
+            </sc-if>
+
+            <!-- RESULTS -->
+            <sc-if value="{{ ph.showResults }}" hint-placeholder-val="{{ false }}">
+              <div class="fade stack">
+                <div class="card" style="position:relative;overflow:hidden;text-align:center;padding:24px 14px;background:{{ ph.winBg }}">
+                  <div class="hand" style="font-size:22px;color:#fdf6e3;opacity:.9">the verdict</div>
+                  <h2 class="bob" style="margin:4px 0 0;font-size:34px;font-weight:800;line-height:1.05;color:#1d1830">{{ ph.winnerTitle }}</h2>
+                  <p style="margin:10px 0 0;font-size:14px;color:#1d1830;line-height:1.45">{{ ph.resultLine }}</p>
+                </div>
+
+                <div class="stack" style="gap:12px">
+                  <div class="stack" style="gap:6px">
+                    <div class="hand" style="font-size:20px;color:#c9c2e6;text-align:center">the majority word</div>
+                    <div class="paper" style="transform:rotate(1.5deg)"><div class="hand" style="font-size:36px;font-weight:700">{{ ph.majorityWord }}</div></div>
+                  </div>
+                  <div class="stack" style="gap:6px">
+                    <div class="hand" style="font-size:20px;color:#c9c2e6;text-align:center">the undercover word</div>
+                    <div class="paper" style="transform:rotate(-2deg)"><div class="hand" style="font-size:36px;font-weight:700">{{ ph.undercoverWord }}</div></div>
+                  </div>
+                </div>
+                <div style="display:flex;justify-content:center"><dc-import name="Avatar" config="{{ ph.undercoverAvatar }}" size="{{ 64 }}" hint-size="64px,83px"></dc-import></div>
+                <div style="text-align:center;color:#c9c2e6;font-size:13px">Category: <b style="color:#fdf6e3">{{ ph.categoryName }}</b> · Undercover: <b style="color:#fdf6e3">{{ ph.undercoverName }}</b></div>
+
+                <div class="card stack" style="gap:8px">
+                  <div style="font-weight:800;font-size:15px">Votes</div>
+                  <sc-for list="{{ ph.tallyRows }}" as="tl" hint-placeholder-count="3">
+                    <div class="row" style="background:#15112a;padding:8px 10px;font-size:13px;align-items:flex-start">
+                      <dc-import name="Avatar" config="{{ tl.avatar }}" size="{{ 30 }}" hint-size="30px,39px"></dc-import>
+                      <div style="flex:1;min-width:0">
+                        <div style="font-weight:800">{{ tl.name }}{{ tl.tag }}</div>
+                        <div style="color:#c9c2e6;font-size:12px;margin-top:3px">Voted by: {{ tl.votedBy }}</div>
+                      </div>
+                      <span style="font-weight:800;flex:none">{{ tl.votesText }}</span>
+                    </div>
+                  </sc-for>
+                </div>
+
+                <sc-if value="{{ ph.isHost }}" hint-placeholder-val="{{ true }}">
+                  <div class="stack" style="gap:8px">
+                    <button onClick="{{ ph.playAgain }}" class="btn" style="background:{{ accent }}">Play again in this room</button>
+                    <button onClick="{{ ph.backToLobby }}" class="btn" style="background:#fdf6e3">Return to lobby</button>
+                  </div>
+                </sc-if>
+                <sc-if value="{{ ph.waitingHost }}" hint-placeholder-val="{{ false }}">
+                  <div style="color:#c9c2e6;font-size:14px;text-align:center">Waiting for the Room Master to choose the next step…</div>
+                </sc-if>
+              </div>
+            </sc-if>
+
+          </div>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#ff6b5b","options":["#ff6b5b","#ffc94d","#3ecfb2","#9b8cff"]},"$preview":{"width":1800,"height":1000}}'>
+/* ---- Word bank: add, remove or edit pairs here. ---- */
+const WORD_BANK = [
+  { category: 'Food', majority: 'Pizza', undercover: 'Burger' },
+  { category: 'Animals', majority: 'Cat', undercover: 'Dog' },
+  { category: 'Transportation', majority: 'Airplane', undercover: 'Helicopter' },
+  { category: 'Drinks', majority: 'Coffee', undercover: 'Tea' },
+  { category: 'Technology', majority: 'Laptop', undercover: 'Tablet' },
+  { category: 'Sports', majority: 'Basketball', undercover: 'Volleyball' },
+  { category: 'Nature', majority: 'Ocean', undercover: 'Lake' },
+  { category: 'Clothing', majority: 'Sneakers', undercover: 'Boots' },
+  { category: 'Places', majority: 'Beach', undercover: 'Swimming Pool' },
+  { category: 'Entertainment', majority: 'Movie', undercover: 'TV Show' },
+];
+const MIN_PLAYERS = 3;
+const MAX_PLAYERS = 4;          // this simulator has four phones
+const ROOM_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const PHONE_IDS = ['p1', 'p2', 'p3', 'p4'];   // p1 is always the Room Master
+
+// ---- Character options. Must match project/Avatar.dc.html (and avatar/avatarParts.js).
+const DEFAULT_AVATAR = {
+  head: 'round', skin: 'peach', eyes: 'big', brows: 'soft', nose: 'button', mouth: 'smile',
+  hairBack: 'none', hairFront: 'bangs', hairColor: 'brown', accessory: 'none',
+};
+const SKIN_COLORS = { peach: '#ffc6ad', tan: '#e3a27f', brown: '#a8643f', deep: '#6b3a26' };
+const HAIR_COLORS = { brown: '#3b2416', black: '#1d1830', ginger: '#c8912f', red: '#b5452f' };
+const AVATAR_GROUPS = [
+  { key: 'head', title: 'Head shape', ids: ['round', 'square'] },
+  { key: 'skin', title: 'Skin tone', ids: ['peach', 'tan', 'brown', 'deep'], swatch: SKIN_COLORS },
+  { key: 'eyes', title: 'Eyes', ids: ['big', 'sleepy'] },
+  { key: 'brows', title: 'Eyebrows', ids: ['soft', 'angry'] },
+  { key: 'nose', title: 'Nose', ids: ['button', 'none'] },
+  { key: 'mouth', title: 'Mouth', ids: ['smile', 'grin'] },
+  { key: 'hairBack', title: 'Back hair', ids: ['none', 'long'] },
+  { key: 'hairFront', title: 'Front hair', ids: ['bangs', 'none'] },
+  { key: 'hairColor', title: 'Hair color', ids: ['brown', 'black', 'ginger', 'red'], swatch: HAIR_COLORS },
+  { key: 'accessory', title: 'Hat / accessory', ids: ['none', 'strawberry', 'bunny'] },
+];
+const capWord = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+function makeRoomCode() {
+  let s = '';
+  for (let i = 0; i < 3; i++) s += ROOM_LETTERS[Math.floor(Math.random() * ROOM_LETTERS.length)];
+  for (let i = 0; i < 3; i++) s += Math.floor(Math.random() * 10);
+  return s;
+}
+function blankUi() {
+  return { name: '', roomName: '', joinCode: '', error: '', copied: false, shown: false, peek: false, ballot: null, editAv: false };
+}
+
+const EMPTY_GAME = {
+  category: '', majority: '', undercover: '', undercoverId: null, sequence: [],
+  round: 1, turn: 0, done: {}, revealed: {}, votes: {}, counts: {},
+  candidates: null, tieCount: 0, eliminatedId: null, outcome: null,
+};
+
+// Pure vote resolution: returns the next game and screen once everyone has voted.
+function resolveVotes(g, votes, players) {
+  if (Object.keys(votes).length < players.length) {
+    return { game: { ...g, votes }, screen: 'vote' };
+  }
+  const pool = g.candidates || players.map((p) => p.id);
+  const counts = {};
+  pool.forEach((id) => { counts[id] = 0; });
+  Object.keys(votes).forEach((voterId) => {
+    const target = votes[voterId];
+    if (counts[target] !== undefined) counts[target] += 1;
+  });
+  const max = Math.max(...pool.map((id) => counts[id]));
+  const top = pool.filter((id) => counts[id] === max);
+  if (top.length === 1) {
+    const eliminatedId = top[0];
+    const outcome = eliminatedId === g.undercoverId ? 'majority' : 'undercover';
+    return { game: { ...g, votes, counts, eliminatedId, outcome }, screen: 'results' };
+  }
+  return {
+    game: { ...g, votes, counts, candidates: top, tieCount: g.tieCount + 1 },
+    screen: 'tie',
+  };
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      room: null,        // { code, name, players: [{id, name, host, ready, avatar, avatarDone}] }
+      game: null,        // see EMPTY_GAME
+      screen: 'lobby',   // lobby | reveal | describe | discuss | vote | tie | results
+      ui: { p1: blankUi(), p2: blankUi(), p3: blankUi(), p4: blankUi() }, // per-phone local state
+    };
+  }
+
+  // ---------- per-phone local state ----------
+  setUi = (pid, patch) => {
+    this.setState({ ui: { ...this.state.ui, [pid]: { ...this.state.ui[pid], ...patch } } });
+  };
+  clearBallots = () => {
+    const ui = {};
+    PHONE_IDS.forEach((id) => { ui[id] = { ...this.state.ui[id], ballot: null }; });
+    return ui;
+  };
+
+  // ---------- room + lobby ----------
+  createRoom = (pid) => {
+    const u = this.state.ui[pid];
+    const name = u.name.trim();
+    if (!name) { this.setUi(pid, { error: 'Type your player name first.' }); return; }
+    const roomName = u.roomName.trim() || 'Game night';
+    this.setState({
+      room: {
+        code: makeRoomCode(),
+        name: roomName,
+        players: [{ id: pid, name, host: true, ready: false, avatar: { ...DEFAULT_AVATAR }, avatarDone: false }],
+      },
+      game: null, screen: 'lobby',
+      ui: { ...this.state.ui, [pid]: { ...u, error: '', copied: false, editAv: false } },
+    });
+  };
+
+  joinRoom = (pid) => {
+    const { room, game, ui } = this.state;
+    const u = ui[pid];
+    const name = u.name.trim();
+    const code = u.joinCode.trim().toUpperCase();
+    let error = '';
+    if (!name) error = 'Enter your player name so everyone knows who you are.';
+    else if (!code) error = 'Enter the room code from the Room Master.';
+    else if (!room || code !== room.code) error = 'No room called ' + code + ' is open. Check the code.';
+    else if (game) error = 'A game is already running. Wait for the next lobby.';
+    else if (room.players.length >= MAX_PLAYERS) error = 'That room is full.';
+    else if (room.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) error = 'Someone already has that name.';
+    if (error) { this.setUi(pid, { error }); return; }
+    this.setState({
+      room: {
+        ...room,
+        players: [...room.players, { id: pid, name, host: false, ready: false, avatar: { ...DEFAULT_AVATAR }, avatarDone: false }],
+      },
+      ui: { ...ui, [pid]: { ...u, error: '', joinCode: '' } },
+    });
+  };
+
+  // ---------- character ----------
+  setAvatar = (pid, key, value) => {
+    const { room, game } = this.state;
+    if (!room || game) return;
+    this.setState({
+      room: {
+        ...room,
+        players: room.players.map((p) => (p.id === pid ? { ...p, avatar: { ...p.avatar, [key]: value } } : p)),
+      },
+    });
+  };
+
+  saveAvatar = (pid) => {
+    const { room, ui } = this.state;
+    this.setState({
+      room: { ...room, players: room.players.map((p) => (p.id === pid ? { ...p, avatarDone: true } : p)) },
+      ui: { ...ui, [pid]: { ...ui[pid], editAv: false } },
+    });
+  };
+
+  editAvatar = (pid) => this.setUi(pid, { editAv: true });
+
+  toggleReady = (pid) => {
+    const { room, game } = this.state;
+    if (!room || game) return;
+    this.setState({
+      room: { ...room, players: room.players.map((p) => (p.id === pid ? { ...p, ready: !p.ready } : p)) },
+    });
+  };
+
+  copyCode = (pid) => {
+    const code = this.state.room ? this.state.room.code : '';
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    if (!nav || !nav.clipboard) { this.setUi(pid, { error: 'Copy is not available here. Read the code out loud!' }); return; }
+    nav.clipboard.writeText(code)
+      .then(() => {
+        this.setUi(pid, { copied: true });
+        setTimeout(() => this.setUi(pid, { copied: false }), 1600);
+      })
+      .catch(() => this.setUi(pid, { error: 'Copy was blocked here. Read the code out loud!' }));
+  };
+
+  startGame = (pid) => {
+    const { room } = this.state;
+    if (pid !== 'p1' || !room) return;
+    if (room.players.length < MIN_PLAYERS) { this.setUi('p1', { error: 'You need at least ' + MIN_PLAYERS + ' players.' }); return; }
+    if (!room.players.every((p) => p.ready)) { this.setUi('p1', { error: 'Everyone has to tap Ready first.' }); return; }
+
+    const pair = pick(WORD_BANK);
+    const ids = room.players.map((p) => p.id);
+    const undercoverId = pick(ids);
+    const start = Math.floor(Math.random() * ids.length);
+    const sequence = ids.slice(start).concat(ids.slice(0, start));
+    const ui = {};
+    PHONE_IDS.forEach((id) => { ui[id] = { ...this.state.ui[id], shown: false, peek: false, ballot: null, error: '' }; });
+    this.setState({
+      game: {
+        ...EMPTY_GAME,
+        category: pair.category, majority: pair.majority, undercover: pair.undercover,
+        undercoverId, sequence,
+      },
+      screen: 'reveal', ui,
+    });
+  };
+
+  // ---------- secret words (each phone reveals its own) ----------
+  showWord = (pid) => this.setUi(pid, { shown: true });
+
+  hideWord = (pid) => {
+    const { game, room, ui } = this.state;
+    const revealed = { ...game.revealed, [pid]: true };
+    const allDone = Object.keys(revealed).length >= room.players.length;
+    const nextGame = allDone
+      ? { ...game, revealed, turn: 0, round: 1, done: {} }
+      : { ...game, revealed };
+    this.setState({
+      game: nextGame,
+      screen: allDone ? 'describe' : 'reveal',
+      ui: { ...ui, [pid]: { ...ui[pid], shown: false } },
+    });
+  };
+
+  togglePeek = (pid) => this.setUi(pid, { peek: !this.state.ui[pid].peek });
+
+  // ---------- description rounds ----------
+  completeTurn = (pid) => {
+    const { game: g } = this.state;
+    if (g.sequence[g.turn] !== pid) return;
+    const done = { ...g.done, [pid]: true };
+    const next = g.turn + 1;
+    if (next < g.sequence.length) {
+      this.setState({ game: { ...g, done, turn: next } });
+      return;
+    }
+    if (g.round === 1) {
+      this.setState({ game: { ...g, done: {}, turn: 0, round: 2 } });
+      return;
+    }
+    this.setState({ game: { ...g, done, turn: next }, screen: 'discuss' });
+  };
+
+  // ---------- voting ----------
+  startVote = (pid) => {
+    if (pid !== 'p1') return;
+    this.setState({
+      game: { ...this.state.game, votes: {}, counts: {}, candidates: null, tieCount: 0 },
+      screen: 'vote', ui: this.clearBallots(),
+    });
+  };
+
+  startTieVote = (pid) => {
+    if (pid !== 'p1') return;
+    this.setState({
+      game: { ...this.state.game, votes: {} },
+      screen: 'vote', ui: this.clearBallots(),
+    });
+  };
+
+  pickBallot = (pid, id) => this.setUi(pid, { ballot: id });
+
+  lockVote = (pid) => {
+    const { game: g, room, ui } = this.state;
+    const ballot = ui[pid].ballot;
+    if (!ballot) return;
+    const votes = { ...g.votes, [pid]: ballot };
+    const next = resolveVotes(g, votes, room.players);
+    this.setState({
+      game: next.game,
+      screen: next.screen,
+      ui: { ...ui, [pid]: { ...ui[pid], ballot: null } },
+    });
+  };
+
+  // ---------- replay / exit ----------
+  playAgain = (pid) => {
+    if (pid !== 'p1') return;
+    const room = this.state.room;
+    this.setState({
+      room: { ...room, players: room.players.map((p) => ({ ...p, ready: false })) },
+      game: null, screen: 'lobby',
+    });
+  };
+
+  backToLobby = (pid) => {
+    if (pid !== 'p1') return;
+    this.setState({ game: null, screen: 'lobby' });
+  };
+
+  // ---------- per-phone view ----------
+  phoneView(pid, n) {
+    const s = this.state;
+    const accent = this.props.accent ?? '#ff6b5b';
+    const room = s.room;
+    const game = s.game;
+    const screen = s.screen;
+    const u = s.ui[pid];
+    const players = room ? room.players : [];
+    const g = game || EMPTY_GAME;
+    const me = players.find((p) => p.id === pid);
+    const isHost = pid === 'p1';
+    const joined = !!me;
+    const inGame = !!game;
+    const total = players.length;
+    const nameOf = (id) => { const p = players.find((x) => x.id === id); return p ? p.name : '?'; };
+    const avatarOf = (id) => { const p = players.find((x) => x.id === id); return p ? p.avatar : DEFAULT_AVATAR; };
+    const readyCount = players.filter((p) => p.ready).length;
+    const canStart = total >= MIN_PLAYERS && readyCount === total;
+    const startHint = total < MIN_PLAYERS
+      ? 'Need at least ' + MIN_PLAYERS + ' players to start'
+      : readyCount < total ? 'Waiting for everyone to tap Ready'
+      : 'Everyone is ready. Start the game!';
+
+    const isMyTurn = inGame && g.sequence[g.turn] === pid;
+    const myWord = g.undercoverId === pid ? g.undercover : g.majority;
+    const revealedCount = Object.keys(g.revealed || {}).length;
+    const hasVoted = !!g.votes[pid];
+    const votesIn = Object.keys(g.votes).length;
+    const pool = g.candidates || players.map((p) => p.id);
+
+    // character editor for this phone's own player
+    const myAvatar = me ? me.avatar : DEFAULT_AVATAR;
+    const editingAv = joined && screen === 'lobby' && (!me.avatarDone || u.editAv);
+    const groups = AVATAR_GROUPS.map((gr) => ({
+      title: gr.title,
+      opts: gr.ids.map((id) => {
+        const sel = myAvatar[gr.key] === id;
+        const swatch = gr.swatch ? gr.swatch[id] : null;
+        const bg = swatch || (sel ? accent : '#15112a');
+        const ink = swatch ? '#fdf6e3' : (sel ? '#1d1830' : '#fdf6e3');
+        const ring = sel ? '#fdf6e3' : 'transparent';
+        return {
+          label: capWord(id),
+          style: 'background:' + bg + ';color:' + ink + ';border:3px solid ' + ring,
+          pick: () => this.setAvatar(pid, gr.key, id),
+        };
+      }),
+    }));
+
+    const rows = players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar,
+      badge: (p.host ? 'Room Master' : 'Player') + (p.id === pid ? ' (this phone)' : ''),
+      statusText: (p.avatarDone ? '' : 'character in progress · ') + (p.ready ? 'Ready' : 'Not ready'),
+      btnText: p.ready ? 'Ready ✓' : 'Tap when ready',
+      rowBg: p.ready ? '#e3f9ef' : '#2b2547',
+      rowInk: p.ready ? '#1d1830' : '#fdf6e3',
+      toggleDisabled: !(p.id === pid && !game),
+      toggle: () => this.toggleReady(p.id),
+    }));
+
+    const turnRows = (g.sequence || []).map((id, i) => ({
+      name: nameOf(id),
+      n: i + 1,
+      avatar: avatarOf(id),
+      statusText: g.done[id] ? 'Done ✓' : i === g.turn ? 'Speaking' : 'Waiting',
+      rowBg: i === g.turn ? accent : g.done[id] ? '#15112a' : '#221d3a',
+      rowInk: i === g.turn ? '#1d1830' : '#fdf6e3',
+    }));
+    const currentName = nameOf(g.sequence[g.turn]);
+    const doneCount = Object.keys(g.done).length;
+    const perRound = g.sequence.length || 1;
+
+    const options = pool.filter((id) => id !== pid).map((id) => ({
+      name: nameOf(id),
+      avatar: avatarOf(id),
+      bg: u.ballot === id ? accent : '#fffaf0',
+      picked: u.ballot === id ? '✓' : '',
+      pick: () => this.pickBallot(pid, id),
+    }));
+
+    const tiedRows = (g.candidates || []).map((id) => ({
+      name: nameOf(id),
+      avatar: avatarOf(id),
+      votesText: (g.counts[id] || 0) + (g.counts[id] === 1 ? ' vote' : ' votes'),
+    }));
+    const isMajorityWin = g.outcome === 'majority';
+    const eliminatedName = nameOf(g.eliminatedId);
+    const undercoverName = nameOf(g.undercoverId);
+    const tallyRows = players.map((p) => {
+      const voters = players.filter((v) => g.votes[v.id] === p.id).map((v) => v.name);
+      return {
+        name: p.name,
+        avatar: p.avatar,
+        tag: p.id === g.undercoverId ? '  (undercover)' : '',
+        votesText: (g.counts[p.id] || 0) + (g.counts[p.id] === 1 ? ' vote' : ' votes'),
+        votedBy: voters.length ? voters.join(', ') : 'nobody',
+      };
+    });
+
+    return {
+      label: 'Phone ' + (n + 1) + (isHost ? ' · Room Master' : '') + (me ? ' · ' + me.name : ' · not joined'),
+      name: u.name,
+      roomNameDraft: u.roomName,
+      joinCode: u.joinCode,
+      error: u.error,
+      hasError: !!u.error,
+      copyLabel: u.copied ? 'Copied!' : 'Copy code',
+      roomCode: room ? room.code : '',
+      roomName: room ? room.name : '',
+      noRoom: !room,
+      isHost,
+      waitingHost: !isHost,
+      avatar: myAvatar,
+      groups,
+
+      // which screen this phone shows
+      showCreate: isHost && !room,
+      showJoin: !isHost && !joined && !inGame,
+      showLate: !isHost && !joined && inGame,
+      showAvatar: editingAv,
+      showLobby: joined && screen === 'lobby' && !editingAv,
+      showReveal: joined && screen === 'reveal',
+      showDescribe: joined && screen === 'describe',
+      showDiscuss: joined && screen === 'discuss',
+      showVote: joined && screen === 'vote',
+      showTie: joined && screen === 'tie',
+      showResults: joined && screen === 'results',
+
+      // create / join
+      onRoomName: (e) => this.setUi(pid, { roomName: e.target.value, error: '' }),
+      onName: (e) => this.setUi(pid, { name: e.target.value, error: '' }),
+      onJoinCode: (e) => this.setUi(pid, { joinCode: e.target.value.toUpperCase(), error: '' }),
+      createRoom: () => this.createRoom(pid),
+      joinRoom: () => this.joinRoom(pid),
+
+      // character builder
+      saveAvatar: () => this.saveAvatar(pid),
+
+      // lobby
+      rows,
+      copyCode: () => this.copyCode(pid),
+      editAvatar: () => this.editAvatar(pid),
+      readyLabel: readyCount + '/' + total + ' ready',
+      readyPct: total ? Math.round((readyCount / total) * 100) : 0,
+      startDisabled: !canStart,
+      startHint,
+      startGame: () => this.startGame(pid),
+
+      // reveal (own word only)
+      revealCountText: revealedCount + ' of ' + total + ' seen',
+      revealPrompt: joined && !g.revealed[pid] && !u.shown,
+      revealPaper: joined && !g.revealed[pid] && !!u.shown,
+      revealDone: joined && !!g.revealed[pid],
+      myWord,
+      showWord: () => this.showWord(pid),
+      hideWord: () => this.hideWord(pid),
+
+      // describe
+      roundLabel: 'Round ' + g.round + ' of 2',
+      doneLabel: doneCount + ' of ' + perRound + ' done',
+      progressPct: Math.round((doneCount / perRound) * 100),
+      turnText: isMyTurn ? "It's your turn! Describe your word out loud." : 'Waiting for ' + currentName + ' to describe.',
+      turnRows,
+      speakerAvatar: avatarOf(g.sequence[g.turn]),
+      isMyTurn,
+      nextTurnLabel: 'Done, next player',
+      completeTurn: () => this.completeTurn(pid),
+      peek: u.peek,
+      peekLabel: u.peek ? 'Hide my word' : 'Peek at my word',
+      togglePeek: () => this.togglePeek(pid),
+      allNames: players.map((p) => ({ name: p.name, avatar: p.avatar })),
+      startVote: () => this.startVote(pid),
+
+      // vote
+      voteTitle: g.candidates ? 'Tie-breaker vote' : 'Secret vote',
+      voteProgress: votesIn + ' of ' + total + ' voted',
+      voteNote: g.candidates
+        ? 'Only the tied players are on the ballot. You can\'t vote for yourself.'
+        : 'Pick one player you think is undercover. Nobody sees votes until all are in.',
+      canVote: joined && !hasVoted,
+      voteLocked: joined && hasVoted,
+      waitText: 'Waiting for ' + (total - votesIn) + ' more vote' + (total - votesIn === 1 ? '' : 's') + '…',
+      options,
+      lockDisabled: !u.ballot,
+      lockVote: () => this.lockVote(pid),
+
+      // tie
+      tieLabel: 'Tie ' + (g.tieCount || 1),
+      tiedRows,
+      startTieVote: () => this.startTieVote(pid),
+
+      // results
+      winBg: isMajorityWin ? 'linear-gradient(160deg,#3ecfb2,#ffc94d)' : 'linear-gradient(160deg,#ff6b5b,#9b8cff)',
+      winnerTitle: isMajorityWin ? 'Majority team wins!' : 'Undercover wins!',
+      resultLine: isMajorityWin
+        ? eliminatedName + ' was the undercover. Nice catch!'
+        : eliminatedName + ' was innocent. ' + undercoverName + ' hid in plain sight.',
+      majorityWord: g.majority,
+      undercoverWord: g.undercover,
+      categoryName: g.category,
+      undercoverName,
+      undercoverAvatar: avatarOf(g.undercoverId),
+      tallyRows,
+      playAgain: () => this.playAgain(pid),
+      backToLobby: () => this.backToLobby(pid),
+    };
+  }
+
+  // ---------- template values ----------
+  renderVals() {
+    return {
+      accent: this.props.accent ?? '#ff6b5b',
+      phones: PHONE_IDS.map((pid, n) => this.phoneView(pid, n)),
+    };
+  }
+}
+</script>
+</body>
+</html>

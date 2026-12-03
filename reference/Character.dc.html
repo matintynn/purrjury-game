@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Undercover - modular avatar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Caveat:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#1d1830}
+.scr{font-family:'Bricolage Grotesque',system-ui,sans-serif;color:#fdf6e3;box-sizing:border-box;width:390px;height:844px;overflow-y:auto;overflow-x:hidden;padding:50px 18px 28px;background-color:#1d1830;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:22px 22px}
+.scr::-webkit-scrollbar{display:none}
+.scr button{font:inherit;cursor:pointer;border:0}
+.card{background:#2b2547;border-radius:20px;padding:16px;box-shadow:0 8px 0 #0e0b1c;box-sizing:border-box;width:100%}
+.chip{padding:9px 13px;border-radius:999px;font-weight:700;font-size:14px;flex:0 0 auto;white-space:nowrap}
+.pills{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;padding-bottom:4px;scrollbar-width:none}
+.pills::-webkit-scrollbar{display:none}
+.hand{font-family:Caveat,cursive}
+.stack{display:flex;flex-direction:column;gap:12px}
+</style>
+</helmet>
+
+<div class="scr">
+  <div class="stack">
+    <div style="text-align:center">
+      <div class="hand" style="font-size:24px;color:{{ accent }}">modular avatar · v4</div>
+      <h1 style="margin:0;font-size:30px;font-weight:800;line-height:1.05">Build a character</h1>
+    </div>
+
+    <div class="card" style="background:#fdf6e3;display:flex;flex-direction:column;align-items:center;gap:10px">
+      <svg viewBox="0 -30 200 260" style="width:210px;height:auto;display:block" role="img" aria-label="Avatar preview">
+        <path d="{{ l0.d }}" fill="{{ l0.fill }}" style="{{ l0.style }}"/>
+        <path d="{{ l1.d }}" fill="{{ l1.fill }}" style="{{ l1.style }}"/>
+        <path d="{{ l2.d }}" fill="{{ l2.fill }}" style="{{ l2.style }}"/>
+        <path d="{{ l3.d }}" fill="{{ l3.fill }}" style="{{ l3.style }}"/>
+        <path d="{{ l4.d }}" fill="{{ l4.fill }}" style="{{ l4.style }}"/>
+        <path d="{{ l5.d }}" fill="{{ l5.fill }}" style="{{ l5.style }}"/>
+        <path d="{{ l6.d }}" fill="{{ l6.fill }}" style="{{ l6.style }}"/>
+        <path d="{{ l7.d }}" fill="{{ l7.fill }}" style="{{ l7.style }}"/>
+        <path d="{{ l8.d }}" fill="{{ l8.fill }}" style="{{ l8.style }}"/>
+        <path d="{{ l9.d }}" fill="{{ l9.fill }}" style="{{ l9.style }}"/>
+        <path d="{{ l10.d }}" fill="{{ l10.fill }}" style="{{ l10.style }}"/>
+        <path d="{{ l11.d }}" fill="{{ l11.fill }}" style="{{ l11.style }}"/>
+        <path d="{{ l12.d }}" fill="{{ l12.fill }}" style="{{ l12.style }}"/>
+        <path d="{{ l13.d }}" fill="{{ l13.fill }}" style="{{ l13.style }}"/>
+        <path d="{{ l14.d }}" fill="{{ l14.fill }}" style="{{ l14.style }}"/>
+        <path d="{{ l15.d }}" fill="{{ l15.fill }}" style="{{ l15.style }}"/>
+        <path d="{{ l16.d }}" fill="{{ l16.fill }}" style="{{ l16.style }}"/>
+        <path d="{{ l17.d }}" fill="{{ l17.fill }}" style="{{ l17.style }}"/>
+        <path d="{{ l18.d }}" fill="{{ l18.fill }}" style="{{ l18.style }}"/>
+        <path d="{{ l19.d }}" fill="{{ l19.fill }}" style="{{ l19.style }}"/>
+        <path d="{{ l20.d }}" fill="{{ l20.fill }}" style="{{ l20.style }}"/>
+        <path d="{{ l21.d }}" fill="{{ l21.fill }}" style="{{ l21.style }}"/>
+        <path d="{{ l22.d }}" fill="{{ l22.fill }}" style="{{ l22.style }}"/>
+        <path d="{{ l23.d }}" fill="{{ l23.fill }}" style="{{ l23.style }}"/>
+      </svg>
+    </div>
+
+    <div class="pills">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="9">
+        <button onClick="{{ t.pick }}" class="chip" style="{{ t.style }}">{{ t.label }}</button>
+      </sc-for>
+    </div>
+
+    <div class="card stack" style="gap:10px">
+      <div style="font-weight:800;font-size:14px">{{ active.title }}</div>
+      <div class="pills">
+        <sc-for list="{{ active.opts }}" as="o" hint-placeholder-count="3">
+          <button onClick="{{ o.pick }}" class="chip" style="{{ o.style }}">{{ o.label }}</button>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="text-align:center;color:#8d85b3;font-size:12px">Prototype: the same layers render in the lobby, player list and game.</div>
+  </div>
+</div>
+
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#ff6b5b","options":["#ff6b5b","#ffc94d","#3ecfb2","#9b8cff"]},"$preview":{"width":390,"height":844}}'>
+/* Mirrors avatar/avatarParts.js. Layers: 1 face, 2 ears/eyes/brows/nose/mouth, 3 hair, 4 hat/animal. Keep the files in sync. */
+const INK = '#1d1830';
+const COLORS = {
+  skin: { peach: '#ffc6ad', tan: '#e3a27f', brown: '#a8643f', deep: '#6b3a26' },
+  hair: { brown: '#3b2416', black: '#1d1830', ginger: '#c8912f', red: '#b5452f' },
+};
+const DEFAULT_AVATAR = {
+  face: 'circle', skin: 'peach', eyes: 'big', brows: 'soft', nose: 'button', mouth: 'smile',
+  hair: 'bald', hairColor: 'brown', accessory: 'none',
+};
+const rr = (x, y, w, h, r) =>
+  `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+const ell = (cx, cy, rx, ry) =>
+  `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
+const layer = (d, fill = 'none', stroke = 'none', width = 0) => ({ d, fill, stroke, width });
+
+/* Layer 1: face shapes. hw = half width at ear height. ear = where bunny ears meet the face. */
+const FACES = {
+  circle: { d: ell(100, 90, 50, 50), hw: 50, ear: { x: 30, y: 52 } },
+  oval: { d: ell(100, 90, 42, 58), hw: 42, ear: { x: 25, y: 50 } },
+  square: { d: rr(52, 40, 96, 100, 16), hw: 48, ear: { x: 29, y: 46 } },
+  rectangle: { d: rr(62, 34, 76, 116, 22), hw: 38, ear: { x: 23, y: 40 } },
+  triangle: { d: 'M100 34Q106 34 110 40L150 128Q156 142 142 142L58 142Q44 142 50 128L90 40Q94 34 100 34Z', hw: 34, ear: { x: 20, y: 78 } },
+};
+
+/* Layer 2: eyes, brows, nose, mouth. */
+const EYES = {
+  big: () => [
+    layer(ell(80, 96, 13, 13), '#ffffff', INK, 3),
+    layer(ell(120, 96, 13, 13), '#ffffff', INK, 3),
+    layer(ell(82, 99, 6, 6), INK),
+    layer(ell(122, 99, 6, 6), INK),
+  ],
+  dots: () => [layer(ell(80, 96, 5, 5), INK), layer(ell(120, 96, 5, 5), INK)],
+  sleepy: () => [layer('M68 96Q80 104 92 96', 'none', INK, 4), layer('M108 96Q120 104 132 96', 'none', INK, 4)],
+  happy: () => [layer('M68 100Q80 86 92 100', 'none', INK, 4), layer('M108 100Q120 86 132 100', 'none', INK, 4)],
+  wink: () => [
+    layer(ell(80, 96, 13, 13), '#ffffff', INK, 3),
+    layer(ell(82, 99, 6, 6), INK),
+    layer('M108 98Q120 106 132 98', 'none', INK, 4),
+  ],
+};
+const BROWS = {
+  soft: () => [layer('M70 78Q80 72 90 78', 'none', INK, 4), layer('M110 78Q120 72 130 78', 'none', INK, 4)],
+  angry: () => [layer('M70 72L90 82', 'none', INK, 4), layer('M130 72L110 82', 'none', INK, 4)],
+};
+const NOSE = {
+  button: () => [layer(ell(100, 116, 5, 5), '#7a4530')],
+  pig: () => [layer(ell(100, 116, 9, 7), '#f2a7b5', INK, 2), layer(ell(96, 117, 1.6, 1.6), INK), layer(ell(104, 117, 1.6, 1.6), INK)],
+  point: () => [layer('M94 108L106 108L100 120Z', '#7a4530')],
+  hook: () => [layer('M96 106Q110 116 98 124', 'none', INK, 3)],
+  none: () => [],
+};
+const MOUTH = {
+  smile: () => [layer('M84 130Q100 144 116 130', 'none', INK, 4)],
+  grin: () => [layer('M82 126Q100 152 118 126Z', '#7a1f2b', INK, 3)],
+  pout: () => [layer('M84 132Q100 124 116 132Q100 142 84 132Z', '#d9637a', INK, 3)],
+  tongue: () => [layer(ell(100, 140, 7, 6), '#f49ab0', INK, 2), layer('M84 130Q100 144 116 130', 'none', INK, 4)],
+  wavy: () => [layer('M80 130Q86 122 92 130T104 130T116 130T124 130', 'none', INK, 4)],
+  cat: () => [layer('M86 128Q93 138 100 130Q107 138 114 128', 'none', INK, 3)],
+};
+
+/* Layer 3: hair. Every style sits on top of the head shape. */
+const HAIR = {
+  bald: () => [],
+  curly: ({ hair }) => [layer(
+    ell(56, 50, 14, 14) + ell(78, 30, 18, 18) + ell(100, 24, 18, 18) + ell(122, 30, 18, 18) + ell(144, 50, 14, 14) + ell(100, 60, 50, 24),
+    hair)],
+  bob: ({ hair }) => [layer('M42 150C34 60 40 26 100 22C160 26 166 60 158 150L146 150C146 110 146 90 140 80Q100 56 60 80C54 90 54 110 54 150Z', hair)],
+  buns: ({ hair }) => [layer(ell(50, 40, 22, 22) + ell(150, 40, 22, 22) + 'M48 60C42 20 158 20 152 60Q100 48 48 60Z', hair)],
+};
+
+/* Layer 4: hats and animals. Each cap covers the top of the head. */
+const CAP = (fill) => layer('M44 74C38 22 162 22 156 74Q100 62 44 74Z', fill, INK, 3);
+const HATS = {
+  none: () => [],
+  chick: () => [layer('M96 28Q100 8 116 14Q108 22 106 30Z', '#ffd34e', INK, 3), CAP('#ffd34e'), layer('M95 66L105 66L100 74Z', '#ff8a3d')],
+  koala: () => [layer(ell(52, 44, 16, 16), '#7f9fc4', INK, 3), layer(ell(148, 44, 16, 16), '#7f9fc4', INK, 3), CAP('#a9c7e3'), layer(ell(100, 64, 8, 6), INK)],
+  panda: () => [layer('M50 62L44 18L84 40Z', '#c96b2c', INK, 3), layer('M150 62L156 18L116 40Z', '#c96b2c', INK, 3), CAP('#f29b57'), layer('M96 66L104 66L100 72Z', INK)],
+  bunny: ({ skin, ear }) => [
+    layer(ell(100 - ear.x, ear.y - 20, 12, 24), skin, INK, 3),
+    layer(ell(100 - ear.x, ear.y - 20, 5, 16), '#f49ab0'),
+    layer(ell(100 + ear.x, ear.y - 20, 12, 24), skin, INK, 3),
+    layer(ell(100 + ear.x, ear.y - 20, 5, 16), '#f49ab0'),
+  ],
+  lion: () => [layer(ell(100, 44, 62, 30), '#e0533a', INK, 3), layer(ell(56, 26, 9, 9), '#f6c79a', INK, 2), layer(ell(144, 26, 9, 9), '#f6c79a', INK, 2), CAP('#f6c79a')],
+  cat: () => [layer('M52 60L56 14L86 44Z', '#a88a72', INK, 3), layer('M148 60L144 14L114 44Z', '#a88a72', INK, 3), CAP('#a88a72'), layer('M96 46L100 60L104 46Z', '#6b5443')],
+  tiger: () => [layer(ell(58, 40, 12, 12), '#f6b04a', INK, 3), layer(ell(142, 40, 12, 12), '#f6b04a', INK, 3), CAP('#f6b04a'),
+    layer('M94 30L98 46', 'none', '#7a4a24', 4), layer('M106 30L102 46', 'none', '#7a4a24', 4), layer('M100 24L100 40', 'none', '#7a4a24', 4)],
+  giraffe: () => [layer(ell(82, 20, 4, 10), '#8a5a33', INK, 2), layer(ell(118, 20, 4, 10), '#8a5a33', INK, 2),
+    layer(ell(36, 52, 14, 8), '#ffd76b', INK, 3), layer(ell(164, 52, 14, 8), '#ffd76b', INK, 3), CAP('#ffd76b'),
+    layer(ell(86, 50, 3, 3), '#c99144'), layer(ell(114, 44, 3, 3), '#c99144'), layer(ell(100, 30, 3, 3), '#c99144')],
+  pig: () => [layer('M52 60L50 24L84 44Z', '#f7b3c6', INK, 3), layer('M148 60L150 24L116 44Z', '#f7b3c6', INK, 3), CAP('#f7b3c6'),
+    layer(ell(100, 66, 10, 7), '#f48aa6', INK, 2), layer(ell(96, 66, 1.5, 1.5), INK), layer(ell(104, 66, 1.5, 1.5), INK)],
+  bear: () => [layer(ell(54, 44, 14, 14), '#b07a4e', INK, 3), layer(ell(146, 44, 14, 14), '#b07a4e', INK, 3), CAP('#b07a4e'),
+    layer(ell(100, 66, 12, 8), '#e8c29a'), layer(ell(100, 62, 4, 3), INK)],
+  elephant: () => [layer(ell(38, 58, 26, 28), '#a9b0bb', INK, 3), layer(ell(162, 58, 26, 28), '#a9b0bb', INK, 3), CAP('#b9c0ca'),
+    layer('M100 66Q90 86 104 98', 'none', '#b9c0ca', 9)],
+  penguin: () => [CAP('#2b2b33'), layer(ell(100, 76, 30, 14), '#fdf6e3'), layer('M92 80L108 80L100 88Z', '#ffb703')],
+};
+
+const pick = (table, key, c, ctx) => (table[c[key]] ?? table[DEFAULT_AVATAR[key]])(ctx);
+
+function buildAvatarLayers(config) {
+  const c = { ...DEFAULT_AVATAR, ...(config || {}) };
+  const face = FACES[c.face] ?? FACES[DEFAULT_AVATAR.face];
+  const ctx = {
+    skin: COLORS.skin[c.skin] ?? COLORS.skin.peach,
+    hair: COLORS.hair[c.hairColor] ?? COLORS.hair.brown,
+    ear: face.ear,
+  };
+  const layers = [layer(face.d, ctx.skin)];
+  layers.push(layer(ell(100 - face.hw, 92, 11, 11), ctx.skin), layer(ell(100 + face.hw, 92, 11, 11), ctx.skin));
+  layers.push(...pick(EYES, 'eyes', c, ctx), ...pick(BROWS, 'brows', c, ctx));
+  layers.push(...pick(NOSE, 'nose', c, ctx), ...pick(MOUTH, 'mouth', c, ctx));
+  layers.push(...pick(HAIR, 'hair', c, ctx));
+  layers.push(...pick(HATS, 'accessory', c, ctx));
+  return layers;
+}
+
+const GROUPS = [
+  { key: 'face', title: 'Face shape', ids: ['circle', 'oval', 'square', 'rectangle', 'triangle'] },
+  { key: 'skin', title: 'Skin tone', ids: ['peach', 'tan', 'brown', 'deep'], swatch: COLORS.skin },
+  { key: 'eyes', title: 'Eyes', ids: ['big', 'dots', 'sleepy', 'happy', 'wink'] },
+  { key: 'brows', title: 'Eyebrows', ids: ['soft', 'angry'] },
+  { key: 'nose', title: 'Nose', ids: ['button', 'pig', 'point', 'hook', 'none'] },
+  { key: 'mouth', title: 'Lips', ids: ['smile', 'grin', 'pout', 'tongue', 'wavy', 'cat'] },
+  { key: 'hair', title: 'Hair style', ids: ['bald', 'curly', 'bob', 'buns'] },
+  { key: 'hairColor', title: 'Hair color', ids: ['brown', 'black', 'ginger', 'red'], swatch: COLORS.hair },
+  { key: 'accessory', title: 'Hat / animal', ids: ['none', 'chick', 'koala', 'panda', 'bunny', 'lion', 'cat', 'tiger', 'giraffe', 'pig', 'bear', 'elephant', 'penguin'] },
+];
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { config: { ...DEFAULT_AVATAR }, tab: 'face' };
+  }
+
+  setPart = (key, value) => this.setState({ config: { ...this.state.config, [key]: value } });
+  setTab = (key) => this.setState({ tab: key });
+
+  renderVals() {
+    const c = this.state.config;
+    const accent = this.props.accent ?? '#ff6b5b';
+
+    const raw = buildAvatarLayers(c).map((l) => ({
+      d: l.d,
+      fill: l.fill,
+      style: 'stroke:' + l.stroke + ';stroke-width:' + l.width + ';stroke-linecap:round;stroke-linejoin:round',
+    }));
+    const blank = { d: '', fill: 'none', style: 'display:none' };
+    const slots = {};
+    for (let i = 0; i < 24; i++) slots['l' + i] = raw[i] || blank;
+
+    /* Hair color only applies once a hairstyle other than bald is chosen. */
+    const visible = GROUPS.filter((g) => g.key !== 'hairColor' || c.hair !== 'bald');
+    const current = visible.find((g) => g.key === this.state.tab) ?? visible[0];
+
+    const optsFor = (g) => g.ids.map((id) => {
+      const sel = c[g.key] === id;
+      const swatch = g.swatch ? g.swatch[id] : null;
+      const bg = swatch || (sel ? accent : '#15112a');
+      const ink = swatch ? '#fdf6e3' : (sel ? '#1d1830' : '#fdf6e3');
+      const ring = sel ? '#fdf6e3' : 'transparent';
+      return {
+        label: cap(id),
+        style: 'background:' + bg + ';color:' + ink + ';border:3px solid ' + ring,
+        pick: () => this.setPart(g.key, id),
+      };
+    });
+
+    const tabs = visible.map((g) => {
+      const on = g.key === current.key;
+      return {
+        label: g.title,
+        style: 'background:' + (on ? accent : '#2b2547') + ';color:' + (on ? '#1d1830' : '#fdf6e3') + ';border:3px solid ' + (on ? '#fdf6e3' : 'transparent'),
+        pick: () => this.setTab(g.key),
+      };
+    });
+
+    const active = { title: current.title, opts: optsFor(current) };
+    return { ...slots, accent, tabs, active };
+  }
+}
+</script>
+</body>
+</html>

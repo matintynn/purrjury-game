@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { socket, send, getState, subscribe } from './socket.js';
+import { DEFAULT_AVATAR } from '../avatar/avatarParts.js';
+import { parseAvatar } from '../avatar/Avatar.jsx';
+import { Paw, Whiskers } from './components/Cat.jsx';
+import Home from './screens/Home.jsx';
+import { Create, Join } from './screens/Entry.jsx';
+import Picker, { AVATAR_KEY } from './screens/Picker.jsx'; // the full builder (screens/Character.jsx) is hidden for now
+import Lobby from './screens/Lobby.jsx';
+import Reveal from './screens/Reveal.jsx';
+import Describe from './screens/Describe.jsx';
+import Discuss from './screens/Discuss.jsx';
+import Vote from './screens/Vote.jsx';
+import Tie from './screens/Tie.jsx';
+import Results from './screens/Results.jsx';
+
+export const ACCENT = '#ff6b5b';
+
+const loadSavedAvatar = () => {
+  const raw = localStorage.getItem(AVATAR_KEY);
+  return raw ? parseAvatar(raw) : { ...DEFAULT_AVATAR };
+};
+
+export default function App() {
+  const [view, setView] = useState(getState);        // undefined = connecting, null = not in a room
+  const [online, setOnline] = useState(socket.connected);
+  const [page, setPage] = useState(() => (new URLSearchParams(location.search).get('room') ? 'join' : 'home'));
+  const [draft, setDraft] = useState(() => ({
+    name: localStorage.getItem('purrjury.name') || '',
+    roomName: '',
+    joinCode: (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 6),
+  }));
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [editAv, setEditAv] = useState(false);
+  const scrRef = useRef(null);
+
+  useEffect(() => {
+    setView(getState());
+    const unsubscribe = subscribe(setView);
+    const onConnect = () => setOnline(true);
+    const onDisconnect = () => setOnline(false);
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    setOnline(socket.connected); // the connect event may have fired before this effect ran
+    return () => {
+      unsubscribe();
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+    };
+  }, []);
+
+  const act = useCallback(async (event, payload) => {
+    setBusy(true);
+    const res = await send(event, payload);
+    setBusy(false);
+    setError(res && res.error ? res.error : '');
+    return res || {};
+  }, []);
+
+  const screen = view ? view.screen : page;
+  const g = view && view.game;
+  // Clear stale errors and scroll to top whenever the step changes.
+  const stepKey = view ? `${view.screen}:${g ? g.tieCount : ''}:${editAv}` : page;
+  useEffect(() => {
+    setError('');
+    scrRef.current?.scrollTo?.(0, 0);
+    window.scrollTo(0, 0);
+  }, [stepKey]);
+
+  const ctx = useMemo(() => {
+    if (!view) return null;
+    const players = view.room.players;
+    const me = players.find((p) => p.id === view.me);
+    const find = (id) => players.find((p) => p.id === id);
+    return {
+      view, players, me, g: view.game, accent: ACCENT, busy, act, error, setError,
+      isHost: !!(me && me.host),
+      nameOf: (id) => (find(id) ? find(id).name : '?'),
+      avatarOf: (id) => (find(id) ? find(id).avatar : DEFAULT_AVATAR),
+    };
+  }, [view, busy, act, error]);
+
+  // Leaving the room: back to Home.
+  const leaveRoom = async () => {
+    await act('room:leave');
+    setEditAv(false);
+    setPage('home');
+    setView(null);
+  };
+
+  let body;
+  if (view === undefined) {
+    body = <div className="stack center fade" style={{ marginTop: 60 }}><div className="hand" style={{ fontSize: 28, color: ACCENT }}>stretching paws…</div><div className="muted">Connecting to the server.</div></div>;
+  } else if (!view) {
+    const update = (patch) => { setDraft((d) => ({ ...d, ...patch })); setError(''); };
+    const create = async () => {
+      if (!draft.name.trim()) { setError('Type your player name first.'); return; }
+      localStorage.setItem('purrjury.name', draft.name.trim());
+      await act('room:create', { roomName: draft.roomName, name: draft.name, avatar: loadSavedAvatar() });
+    };
+    const join = async () => {
+      if (draft.name.trim()) localStorage.setItem('purrjury.name', draft.name.trim());
+      await act('room:join', { code: draft.joinCode, name: draft.name, avatar: loadSavedAvatar() });
+    };
+    const go = (p) => { setPage(p); setError(''); };
+    if (page === 'create') body = <Create draft={draft} update={update} onSubmit={create} onBack={() => go('home')} error={error} busy={busy} />;
+    else if (page === 'join') body = <Join draft={draft} update={update} onSubmit={join} onBack={() => go('home')} error={error} busy={busy} />;
+    else body = <Home onCreate={() => go('create')} onJoin={() => go('join')} />;
+  } else if (!ctx.me) {
+    body = null;
+  } else {
+    const editing = view.screen === 'lobby' && (!ctx.me.avatarDone || editAv);
+    if (editing) body = <Picker ctx={ctx} onDone={() => setEditAv(false)} />;
+    else if (view.screen === 'lobby') body = <Lobby ctx={ctx} onEditAvatar={() => setEditAv(true)} onLeave={leaveRoom} />;
+    else if (view.screen === 'reveal') body = <Reveal ctx={ctx} />;
+    else if (view.screen === 'describe') body = <Describe ctx={ctx} />;
+    else if (view.screen === 'discuss') body = <Discuss ctx={ctx} />;
+    else if (view.screen === 'vote') body = <Vote ctx={ctx} />;
+    else if (view.screen === 'tie') body = <Tie ctx={ctx} />;
+    else if (view.screen === 'results') body = <Results ctx={ctx} onLeave={leaveRoom} />;
+  }
+
+  return (
+    <div className="shell">
+      <main className="scr" ref={scrRef} data-screen={screen}>
+        <div className="page">
+          <div className="topbar">
+            <div className="logo" aria-label="PURRJURY">
+              <Paw size={20} color={ACCENT} />
+              <span>PURR<span style={{ color: ACCENT }}>JURY</span></span>
+            </div>
+            {view && view.room ? (
+              <div className="pill" style={{ background: 'var(--card)', color: 'var(--cream)', textTransform: 'none' }}>
+                Room <span style={{ letterSpacing: '.1em', color: ACCENT }}>{view.room.code}</span>
+              </div>
+            ) : <span style={{ display: 'inline-flex', gap: 2 }}><Whiskers width={26} /><Whiskers width={26} flip /></span>}
+          </div>
+          {view !== undefined && !online && (
+            <div role="status" className="pill" style={{ display: 'block', textAlign: 'center', marginBottom: 12, color: 'var(--yellow)', textTransform: 'none' }}>
+              Reconnecting…
+            </div>
+          )}
+          {body}
+        </div>
+      </main>
+    </div>
+  );
+}

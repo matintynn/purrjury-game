@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Undercover - party game prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Caveat:wght@600;700&display=swap">
+<style>
+body{margin:0;background:#1d1830}
+a{color:#ffc94d}a:hover{color:#fff}
+.uc{font-family:'Bricolage Grotesque',system-ui,sans-serif;color:#fdf6e3;box-sizing:border-box;padding:28px 20px 40px;min-height:960px;background-color:#1d1830;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:22px 22px}
+.uc button{font:inherit;cursor:pointer;border:0}
+.uc button:disabled{cursor:not-allowed;opacity:.45}
+.uc button:focus-visible,.uc input:focus-visible{outline:3px solid #ffc94d;outline-offset:3px}
+.uc input{font:inherit;font-size:18px;padding:14px 16px;border-radius:14px;border:2px solid #4a4270;background:#15112a;color:#fdf6e3;width:100%;box-sizing:border-box}
+.uc input::placeholder{color:#8d85b3}
+.card{background:#2b2547;border-radius:22px;padding:26px;box-shadow:0 12px 0 #0e0b1c}
+.btn{padding:16px 24px;border-radius:999px;font-weight:800;font-size:18px;color:#1d1830;transition:transform .12s}
+.btn:hover:not(:disabled){transform:translateY(-2px)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.ghost{padding:12px 18px;border-radius:999px;font-weight:700;font-size:16px;background:transparent;color:#c9c2e6;border:2px solid #4a4270!important}
+.fade{animation:fadeUp .4s ease-out}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.paper{position:relative;background:#f7eed6;color:#2a1f14;padding:34px 26px;text-align:center;clip-path:polygon(0% 2%,4% 0%,9% 3%,15% 0%,22% 2%,30% 0%,38% 3%,45% 0%,53% 2%,61% 0%,70% 3%,78% 0%,86% 2%,93% 0%,100% 3%,98% 14%,100% 27%,98% 41%,100% 55%,97% 69%,100% 83%,98% 97%,100% 100%,91% 98%,82% 100%,73% 97%,64% 100%,55% 98%,46% 100%,37% 97%,28% 100%,19% 98%,10% 100%,3% 97%,0% 100%,2% 86%,0% 72%,2% 58%,0% 44%,3% 30%,0% 16%);box-shadow:0 14px 26px rgba(0,0,0,.35);transform:rotate(-1.5deg);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.paper::before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(35deg,rgba(120,90,40,.06) 0 2px,transparent 2px 9px),repeating-linear-gradient(-20deg,rgba(120,90,40,.05) 0 1px,transparent 1px 13px)}
+@keyframes pop{from{transform:scale(.7) rotate(-6deg);opacity:0}to{transform:rotate(-1.5deg);opacity:1}}
+.hand{font-family:Caveat,cursive}
+.confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.confetti span{position:absolute;top:0;width:10px;height:14px;border-radius:3px;animation:fall 2.6s linear infinite}
+@keyframes fall{0%{transform:translateY(-10px) rotate(0);opacity:1}100%{transform:translateY(300px) rotate(540deg);opacity:0}}
+.bob{animation:bob 1.8s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.bar{height:12px;border-radius:99px;background:#15112a;overflow:hidden}
+.bar>div{height:100%;background:linear-gradient(90deg,#ffc94d,#ff6b5b);transition:width .4s ease}
+.row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;transition:background .25s}
+.pill{font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:6px 10px;border-radius:99px;background:#15112a;color:#c9c2e6}
+@media (max-width:520px){.uc h1{font-size:44px!important}.paper{padding:26px 18px}}
+</style>
+</helmet>
+
+<div class="uc">
+<div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:22px">
+
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+    <div style="font-weight:800;font-size:26px;letter-spacing:-0.5px">Under<span style="color:{{ accent }}">cover</span> <span class="hand" style="font-size:22px;color:#b8b0d6;font-weight:600">party prototype</span></div>
+    <sc-if value="{{ hasRoom }}" hint-placeholder-val="{{ true }}">
+      <div class="pill" style="background:#2b2547;color:#fdf6e3;font-size:14px;padding:9px 14px">Room <span style="font-size:18px;letter-spacing:.12em;color:{{ accent }}">{{ roomCode }}</span></div>
+    </sc-if>
+  </div>
+
+  <!-- LANDING -->
+  <sc-if value="{{ isLanding }}" hint-placeholder-val="{{ true }}">
+    <div class="fade" style="display:flex;flex-direction:column;gap:22px">
+      <div style="text-align:center;margin-top:10px">
+        <div class="hand" style="font-size:30px;color:{{ accent }}">everyone gets a secret word. almost everyone.</div>
+        <h1 style="font-size:64px;line-height:1;margin:6px 0 0;font-weight:800;letter-spacing:-1.5px">Who is <span style="color:{{ accent }}">undercover?</span></h1>
+        <p style="color:#c9c2e6;font-size:18px;margin:16px auto 0;max-width:500px;line-height:1.45">Describe your word without saying it, then vote out the odd one out. Grab a few friends and a single phone to start.</p>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:18px">
+        <button onClick="{{ goCreate }}" class="card" style="flex:1 1 280px;text-align:left;color:#fdf6e3;background:#2b2547">
+          <div class="hand" style="font-size:24px;color:{{ accent }}">new game?</div>
+          <div style="font-size:30px;font-weight:800;margin-top:4px">Create a room</div>
+          <div style="color:#c9c2e6;margin-top:8px;line-height:1.4">You become the Room Master and get a code to share.</div>
+        </button>
+        <button onClick="{{ goJoin }}" class="card" style="flex:1 1 280px;text-align:left;color:#fdf6e3;background:#2b2547">
+          <div class="hand" style="font-size:24px;color:#3ecfb2">got a code?</div>
+          <div style="font-size:30px;font-weight:800;margin-top:4px">Join a room</div>
+          <div style="color:#c9c2e6;margin-top:8px;line-height:1.4">Type the room code your host shared with you.</div>
+        </button>
+      </div>
+      <sc-if value="{{ hasRoom }}" hint-placeholder-val="{{ false }}">
+        <div style="text-align:center">
+          <button onClick="{{ goLobby }}" class="ghost">Back to open room {{ roomCode }}</button>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <!-- CREATE -->
+  <sc-if value="{{ isCreate }}" hint-placeholder-val="{{ false }}">
+    <form onSubmit="{{ submitCreate }}" class="card fade" style="display:flex;flex-direction:column;gap:16px">
+      <div class="hand" style="font-size:26px;color:{{ accent }}">step one</div>
+      <h2 style="margin:0;font-size:38px;font-weight:800">Create your room</h2>
+      <label style="font-weight:700;font-size:16px;color:#c9c2e6" for="uc-create-name">Your name</label>
+      <input id="uc-create-name" value="{{ name }}" onChange="{{ onName }}" placeholder="e.g. Maya" maxlength="16" autocomplete="off">
+      <sc-if value="{{ hasError }}" hint-placeholder-val="{{ false }}">
+        <div role="alert" style="color:#ff9a8f;font-weight:700">{{ error }}</div>
+      </sc-if>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+        <button type="submit" class="btn" style="background:{{ accent }}">Create room</button>
+        <button type="button" onClick="{{ goHome }}" class="ghost">Back</button>
+      </div>
+    </form>
+  </sc-if>
+
+  <!-- JOIN -->
+  <sc-if value="{{ isJoin }}" hint-placeholder-val="{{ false }}">
+    <form onSubmit="{{ submitJoin }}" class="card fade" style="display:flex;flex-direction:column;gap:16px">
+      <div class="hand" style="font-size:26px;color:#3ecfb2">step one</div>
+      <h2 style="margin:0;font-size:38px;font-weight:800">Join a room</h2>
+      <label style="font-weight:700;font-size:16px;color:#c9c2e6" for="uc-join-name">Your name</label>
+      <input id="uc-join-name" value="{{ name }}" onChange="{{ onName }}" placeholder="e.g. Sam" maxlength="16" autocomplete="off">
+      <label style="font-weight:700;font-size:16px;color:#c9c2e6" for="uc-join-code">Room code</label>
+      <input id="uc-join-code" value="{{ joinCode }}" onChange="{{ onJoinCode }}" placeholder="UCV482" maxlength="6" autocomplete="off" style="letter-spacing:.14em;text-transform:uppercase">
+      <sc-if value="{{ hasError }}" hint-placeholder-val="{{ false }}">
+        <div role="alert" style="color:#ff9a8f;font-weight:700;line-height:1.4">{{ error }}</div>
+      </sc-if>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+        <button type="submit" class="btn" style="background:#3ecfb2">Join room</button>
+        <button type="button" onClick="{{ goHome }}" class="ghost">Back</button>
+      </div>
+      <div style="color:#8d85b3;font-size:14px;line-height:1.4">Prototype note: rooms only exist on the device that created them, so this checks the code against the room open here.</div>
+    </form>
+  </sc-if>
+
+  <!-- LOBBY -->
+  <sc-if value="{{ isLobby }}" hint-placeholder-val="{{ false }}">
+    <div class="fade" style="display:flex;flex-direction:column;gap:18px">
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px">
+        <div>
+          <div class="hand" style="font-size:24px;color:{{ accent }}">the waiting room</div>
+          <div style="font-size:14px;color:#c9c2e6;font-weight:700;text-transform:uppercase;letter-spacing:.08em">Room code</div>
+          <div style="font-size:46px;font-weight:800;letter-spacing:.14em;line-height:1.1">{{ roomCode }}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+          <button onClick="{{ copyCode }}" class="btn" style="background:#fdf6e3;padding:12px 18px;font-size:16px">{{ copyLabel }}</button>
+          <div style="font-size:14px;color:#c9c2e6">Share this code with your friends</div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+          <div style="font-size:24px;font-weight:800">Players</div>
+          <div class="pill" style="font-size:14px;background:{{ accent }};color:#1d1830">{{ readyLabel }}</div>
+        </div>
+        <div class="bar"><div style="width: {{ readyPct }}%"></div></div>
+        <sc-for list="{{ playerRows }}" as="p" hint-placeholder-count="3">
+          <div class="row" style="background: {{ p.rowBg }}; color: {{ p.rowInk }}">
+            <div style="width:42px;height:42px;border-radius:50%;background:#fdf6e3;color:#1d1830;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;flex:none">{{ p.initial }}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:800;font-size:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ p.name }}</div>
+              <div style="font-size:14px;opacity:.85">{{ p.badge }} · {{ p.statusText }}</div>
+            </div>
+            <button onClick="{{ p.toggle }}" class="ghost" style="background:#fdf6e3;color:#1d1830;border:0!important;font-size:15px;padding:10px 14px">{{ p.btnText }}</button>
+            <sc-if value="{{ p.canRemove }}" hint-placeholder-val="{{ false }}">
+              <button onClick="{{ p.remove }}" aria-label="Remove {{ p.name }} from the room" class="ghost" style="padding:10px 12px">Remove</button>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+
+      <sc-if value="{{ isHost }}" hint-placeholder-val="{{ true }}">
+        <form onSubmit="{{ addFriend }}" class="card" style="display:flex;flex-direction:column;gap:10px">
+          <label style="font-weight:800;font-size:18px" for="uc-friend">Add a friend on this device</label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <input id="uc-friend" style="flex:1 1 220px" value="{{ newFriend }}" onChange="{{ onFriend }}" placeholder="Friend's name" maxlength="16" autocomplete="off">
+            <button type="submit" class="btn" style="background:#3ecfb2">Add player</button>
+          </div>
+        </form>
+      </sc-if>
+
+      <sc-if value="{{ hasError }}" hint-placeholder-val="{{ false }}">
+        <div role="alert" style="color:#ff9a8f;font-weight:700">{{ error }}</div>
+      </sc-if>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center">
+        <div style="color:#c9c2e6;font-size:17px">{{ startHint }}</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+          <button onClick="{{ startGame }}" disabled="{{ startDisabled }}" class="btn bob" style="background:{{ accent }};font-size:22px;padding:18px 34px">Start game</button>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+          <button onClick="{{ goHome }}" class="ghost">Home (keep room open)</button>
+          <button onClick="{{ leaveRoom }}" class="ghost">Leave room</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- REVEAL: pass the phone -->
+  <sc-if value="{{ isReveal }}" hint-placeholder-val="{{ false }}">
+    <div class="fade card" style="display:flex;flex-direction:column;gap:22px;align-items:center;text-align:center;padding:34px 24px">
+      <div style="font-weight:800;color:#c9c2e6;letter-spacing:.06em;text-transform:uppercase;font-size:14px">Secret words · {{ revealProgress }}</div>
+      <div class="hand" style="font-size:30px;color:{{ accent }}">pass the phone to</div>
+      <div style="font-size:52px;font-weight:800;line-height:1.05">{{ revealName }}</div>
+
+      <sc-if value="{{ wordHidden }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:14px;align-items:center">
+          <div style="color:#c9c2e6;font-size:17px;max-width:420px">Only {{ revealName }} should look. Everyone else, turn your heads away!</div>
+          <button onClick="{{ showWord }}" class="btn bob" style="background:{{ accent }};font-size:22px;padding:20px 36px">Reveal my word</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ wordShown }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:26px;align-items:center;width:100%">
+          <div class="paper" style="width:100%;max-width:380px;box-sizing:border-box">
+            <div class="hand" style="font-size:20px;color:#7a5a3a">psst, this is yours:</div>
+            <div class="hand" style="font-size:62px;font-weight:700;line-height:1.1;margin-top:6px;word-break:break-word">{{ revealWord }}</div>
+          </div>
+          <button onClick="{{ nextReveal }}" class="btn" style="background:#fdf6e3">{{ revealNextLabel }}</button>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <!-- DESCRIBE -->
+  <sc-if value="{{ isDescribe }}" hint-placeholder-val="{{ false }}">
+    <div class="fade" style="display:flex;flex-direction:column;gap:18px">
+      <div class="card" style="display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+          <div class="hand" style="font-size:28px;color:{{ accent }}">{{ roundLabel }}</div>
+          <div class="pill">{{ doneLabel }}</div>
+        </div>
+        <div style="font-size:15px;color:#c9c2e6">Describe your word out loud. Don't say the word itself!</div>
+        <div class="bar"><div style="width: {{ progressPct }}%"></div></div>
+        <div style="font-size:34px;font-weight:800;line-height:1.1">It's <span style="color:{{ accent }}">{{ currentName }}</span>'s turn</div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-weight:800;font-size:16px;color:#c9c2e6;text-transform:uppercase;letter-spacing:.06em">Turn order (counterclockwise)</div>
+        <sc-for list="{{ turnRows }}" as="t" hint-placeholder-count="3">
+          <div class="row" style="background: {{ t.rowBg }}; color: {{ t.rowInk }}">
+            <div style="width:34px;height:34px;border-radius:50%;background:#15112a;color:#fdf6e3;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none">{{ t.n }}</div>
+            <div style="flex:1;font-weight:800;font-size:19px">{{ t.name }}</div>
+            <div style="font-weight:700;font-size:15px">{{ t.statusText }}</div>
+          </div>
+        </sc-for>
+      </div>
+
+      <button onClick="{{ completeTurn }}" class="btn" style="background:{{ accent }};align-self:center;font-size:20px">{{ nextTurnLabel }}</button>
+    </div>
+  </sc-if>
+
+  <!-- DISCUSS -->
+  <sc-if value="{{ isDiscuss }}" hint-placeholder-val="{{ false }}">
+    <div class="fade card" style="display:flex;flex-direction:column;gap:18px;align-items:center;text-align:center;padding:34px 24px">
+      <div class="hand" style="font-size:30px;color:{{ accent }}">both rounds are done</div>
+      <h2 style="margin:0;font-size:46px;font-weight:800;line-height:1.05">Final discussion</h2>
+      <p style="margin:0;color:#c9c2e6;font-size:18px;max-width:480px;line-height:1.5">Talk it out out loud. Who sounded off? Who was a little too vague? Take as long as you need, then vote.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+        <sc-for list="{{ allNames }}" as="n" hint-placeholder-count="3">
+          <span class="pill" style="font-size:15px;text-transform:none;letter-spacing:0;padding:8px 14px;background:#15112a;color:#fdf6e3">{{ n.name }}</span>
+        </sc-for>
+      </div>
+      <button onClick="{{ startVoting }}" class="btn" style="background:{{ accent }};font-size:20px">We're ready to vote</button>
+    </div>
+  </sc-if>
+
+  <!-- VOTE -->
+  <sc-if value="{{ isVote }}" hint-placeholder-val="{{ false }}">
+    <div class="fade card" style="display:flex;flex-direction:column;gap:18px;padding:30px 24px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+        <div class="hand" style="font-size:26px;color:{{ accent }}">{{ voteTitle }}</div>
+        <div class="pill">{{ voteProgress }}</div>
+      </div>
+      <div style="font-size:14px;color:#c9c2e6">{{ voteNote }}</div>
+
+      <sc-if value="{{ isHandoff }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:18px;align-items:center;text-align:center;padding:20px 0">
+          <div class="hand" style="font-size:28px;color:#c9c2e6">pass the phone to</div>
+          <div style="font-size:50px;font-weight:800">{{ voterName }}</div>
+          <div style="color:#c9c2e6;font-size:17px">Everyone else, look away. Votes stay secret until the last one is in.</div>
+          <button onClick="{{ startChoosing }}" class="btn bob" style="background:{{ accent }};font-size:21px">I'm {{ voterName }}, show my ballot</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isChoose }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="font-size:22px;font-weight:800">{{ voterName }}, who is undercover?</div>
+          <sc-for list="{{ options }}" as="opt" hint-placeholder-count="3">
+            <button onClick="{{ opt.pick }}" class="row" style="width:100%;border:0;text-align:left;font:inherit;color:#1d1830;background: {{ opt.bg }}; font-size:20px; font-weight:800; box-shadow: 0 4px 0 #0e0b1c">
+              <span style="flex:1">{{ opt.name }}</span>
+              <span style="font-size:18px">{{ opt.picked }}</span>
+            </button>
+          </sc-for>
+          <button onClick="{{ lockVote }}" disabled="{{ lockDisabled }}" class="btn" style="background:#3ecfb2;align-self:center;margin-top:8px">Lock in my vote</button>
+        </div>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <!-- TIE -->
+  <sc-if value="{{ isTie }}" hint-placeholder-val="{{ false }}">
+    <div class="fade card" style="display:flex;flex-direction:column;gap:18px;align-items:center;text-align:center;padding:34px 24px">
+      <div class="hand" style="font-size:30px;color:{{ accent }}">{{ tieLabel }}</div>
+      <h2 style="margin:0;font-size:46px;font-weight:800;line-height:1.05">It's a tie!</h2>
+      <div style="display:flex;flex-direction:column;gap:10px;width:100%;max-width:420px">
+        <sc-for list="{{ tiedRows }}" as="t" hint-placeholder-count="2">
+          <div class="row" style="background:#15112a;justify-content:space-between">
+            <span style="font-weight:800;font-size:20px">{{ t.name }}</span>
+            <span style="color:{{ accent }};font-weight:800">{{ t.votesText }}</span>
+          </div>
+        </sc-for>
+      </div>
+      <p style="margin:0;color:#c9c2e6;font-size:17px;max-width:460px;line-height:1.5">Discuss again. Then everyone votes once more, but only the tied players are on the ballot.</p>
+      <button onClick="{{ startTieVote }}" class="btn" style="background:{{ accent }};font-size:20px">Start the tie-breaker vote</button>
+    </div>
+  </sc-if>
+
+  <!-- RESULTS -->
+  <sc-if value="{{ isResults }}" hint-placeholder-val="{{ false }}">
+    <div class="fade" style="display:flex;flex-direction:column;gap:18px">
+      <div class="card" style="position:relative;overflow:hidden;text-align:center;padding:36px 24px;background:{{ winBg }}">
+        <div class="confetti" aria-hidden="true">
+          <span style="left:8%;background:#ffc94d;animation-delay:0s"></span>
+          <span style="left:22%;background:#3ecfb2;animation-delay:.5s"></span>
+          <span style="left:36%;background:#ff6b5b;animation-delay:1s"></span>
+          <span style="left:50%;background:#9b8cff;animation-delay:.3s"></span>
+          <span style="left:64%;background:#ffc94d;animation-delay:1.4s"></span>
+          <span style="left:78%;background:#3ecfb2;animation-delay:.8s"></span>
+          <span style="left:90%;background:#ff6b5b;animation-delay:1.8s"></span>
+        </div>
+        <div class="hand" style="font-size:28px;color:#fdf6e3;opacity:.9">the verdict</div>
+        <h2 class="bob" style="margin:6px 0 0;font-size:54px;font-weight:800;line-height:1.05;color:#1d1830">{{ winnerTitle }}</h2>
+        <p style="margin:12px auto 0;max-width:480px;font-size:18px;color:#1d1830;line-height:1.45">{{ resultLine }}</p>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:16px">
+        <div style="flex:1 1 260px;display:flex;flex-direction:column;gap:12px">
+          <div class="hand" style="font-size:24px;color:#c9c2e6;text-align:center">the majority word</div>
+          <div class="paper" style="transform:rotate(1.5deg)"><div class="hand" style="font-size:46px;font-weight:700">{{ majorityWord }}</div></div>
+        </div>
+        <div style="flex:1 1 260px;display:flex;flex-direction:column;gap:12px">
+          <div class="hand" style="font-size:24px;color:#c9c2e6;text-align:center">the undercover word</div>
+          <div class="paper" style="transform:rotate(-2deg)"><div class="hand" style="font-size:46px;font-weight:700">{{ undercoverWord }}</div></div>
+        </div>
+      </div>
+      <div style="text-align:center;color:#c9c2e6;font-size:16px">Category: <b style="color:#fdf6e3">{{ categoryName }}</b> · Undercover: <b style="color:#fdf6e3">{{ undercoverName }}</b></div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-weight:800;font-size:18px">Who voted for whom (final vote)</div>
+        <sc-for list="{{ voteRows }}" as="v" hint-placeholder-count="3">
+          <div class="row" style="background:#15112a;padding:10px 14px">
+            <span style="flex:1;font-weight:700">{{ v.voter }}</span>
+            <span style="color:#c9c2e6">voted for</span>
+            <span style="flex:1;text-align:right;font-weight:800;color:{{ accent }}">{{ v.target }}</span>
+          </div>
+        </sc-for>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-weight:800;font-size:18px">Tally</div>
+        <sc-for list="{{ tallyRows }}" as="t" hint-placeholder-count="3">
+          <div class="row" style="background:#15112a;padding:10px 14px">
+            <span style="flex:1;font-weight:700">{{ t.name }}{{ t.tag }}</span>
+            <span style="font-weight:800">{{ t.votesText }}</span>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center">
+        <button onClick="{{ playAgain }}" class="btn" style="background:{{ accent }}">Play again in this room</button>
+        <button onClick="{{ backToLobby }}" class="btn" style="background:#fdf6e3">Return to lobby</button>
+        <button onClick="{{ leaveRoom }}" class="ghost">Leave room</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <div style="font-size:13px;color:#8d85b3;line-height:1.5;text-align:center;margin-top:8px">
+    Prototype: everything runs in this one browser tab, so the whole group shares one device (pass-the-phone). Friends can't join from their own phones yet. Real multiplayer needs a backend that syncs room state. Word pairs live in WORD_BANK at the top of the script.
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#ff6b5b","options":["#ff6b5b","#ffc94d","#3ecfb2","#9b8cff"]},"$preview":{"width":1280,"height":960}}'>
+/* ---- Word bank: add, remove or edit pairs here. Each game picks one at random. ---- */
+const WORD_BANK = [
+  { category: 'Food', majority: 'Pizza', undercover: 'Burger' },
+  { category: 'Animals', majority: 'Cat', undercover: 'Dog' },
+  { category: 'Transportation', majority: 'Airplane', undercover: 'Helicopter' },
+  { category: 'Drinks', majority: 'Coffee', undercover: 'Tea' },
+  { category: 'Technology', majority: 'Laptop', undercover: 'Tablet' },
+  { category: 'Sports', majority: 'Basketball', undercover: 'Volleyball' },
+  { category: 'Nature', majority: 'Ocean', undercover: 'Lake' },
+  { category: 'Clothing', majority: 'Sneakers', undercover: 'Boots' },
+  { category: 'Places', majority: 'Beach', undercover: 'Swimming Pool' },
+  { category: 'Entertainment', majority: 'Movie', undercover: 'TV Show' },
+];
+const MIN_PLAYERS = 3;
+const MAX_PLAYERS = 12;
+const ROOM_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+function makeRoomCode() {
+  let s = '';
+  for (let i = 0; i < 3; i++) s += ROOM_LETTERS[Math.floor(Math.random() * ROOM_LETTERS.length)];
+  for (let i = 0; i < 3; i++) s += Math.floor(Math.random() * 10);
+  return s;
+}
+
+const EMPTY_GAME = {
+  category: '', majority: '', undercover: '', undercoverId: null, sequence: [],
+  round: 1, turn: 0, done: {}, revealIdx: 0, revealShown: false,
+  voterIdx: 0, voteStep: 'handoff', pendingPick: null, votes: {}, counts: {},
+  candidates: null, tieCount: 0, eliminatedId: null, outcome: null,
+};
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // room: { code, players: [{id, name, host, ready}], nextId } ; game: see EMPTY_GAME
+    this.state = {
+      screen: 'landing', name: '', joinCode: '', newFriend: '', error: '', copied: false,
+      room: null, meId: null, game: null,
+    };
+  }
+
+  // ---------- helpers ----------
+  nameOf = (id) => {
+    const room = this.state.room;
+    const p = room ? room.players.find((x) => x.id === id) : null;
+    return p ? p.name : '?';
+  };
+  patchGame = (patch) => {
+    this.setState({ game: { ...(this.state.game || EMPTY_GAME), ...patch } });
+  };
+
+  // ---------- input + navigation ----------
+  onName = (e) => this.setState({ name: e.target.value, error: '' });
+  onJoinCode = (e) => this.setState({ joinCode: e.target.value.toUpperCase(), error: '' });
+  onFriend = (e) => this.setState({ newFriend: e.target.value, error: '' });
+  goHome = () => this.setState({ screen: 'landing', error: '' });
+  goLobby = () => this.setState({ screen: 'lobby', error: '' });
+  goCreate = () => this.setState({ screen: 'create', error: '' });
+  goJoin = () => this.setState({ screen: 'join', error: '', joinCode: '' });
+
+  // ---------- room lobby ----------
+  submitCreate = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const name = this.state.name.trim();
+    if (!name) { this.setState({ error: 'Type your name first, Room Master.' }); return; }
+    const me = { id: 'p1', name, host: true, ready: false };
+    this.setState({
+      room: { code: makeRoomCode(), players: [me], nextId: 2 },
+      meId: 'p1', game: null, screen: 'lobby', error: '', copied: false,
+    });
+  };
+
+  submitJoin = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const { name, joinCode, room, game } = this.state;
+    const cleanName = name.trim();
+    const code = joinCode.trim().toUpperCase();
+    if (!cleanName) { this.setState({ error: 'Enter your name so everyone knows who you are.' }); return; }
+    if (!code) { this.setState({ error: 'Enter the room code your host shared.' }); return; }
+    if (!room || code !== room.code) {
+      this.setState({ error: 'No room called ' + code + ' is open on this device. Double-check the code.' });
+      return;
+    }
+    if (game) { this.setState({ error: 'A game is already running. Wait for the lobby.' }); return; }
+    if (room.players.length >= MAX_PLAYERS) { this.setState({ error: 'That room is full.' }); return; }
+    if (room.players.some((p) => p.name.toLowerCase() === cleanName.toLowerCase())) {
+      this.setState({ error: 'Someone in this room already has that name.' }); return;
+    }
+    const id = 'p' + room.nextId;
+    const player = { id, name: cleanName, host: false, ready: false };
+    this.setState({
+      room: { ...room, players: [...room.players, player], nextId: room.nextId + 1 },
+      meId: id, screen: 'lobby', error: '',
+    });
+  };
+
+  addFriend = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const { room, newFriend } = this.state;
+    const name = newFriend.trim();
+    if (!name) { this.setState({ error: 'Type a name for your friend first.' }); return; }
+    if (room.players.length >= MAX_PLAYERS) { this.setState({ error: 'The room is full (12 players).' }); return; }
+    if (room.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
+      this.setState({ error: 'Someone in this room already has that name.' }); return;
+    }
+    const player = { id: 'p' + room.nextId, name, host: false, ready: false };
+    this.setState({
+      room: { ...room, players: [...room.players, player], nextId: room.nextId + 1 },
+      newFriend: '', error: '',
+    });
+  };
+
+  toggleReady = (id) => {
+    const room = this.state.room;
+    if (!room || this.state.game) return;
+    this.setState({
+      room: { ...room, players: room.players.map((p) => (p.id === id ? { ...p, ready: !p.ready } : p)) },
+    });
+  };
+
+  removePlayer = (id) => {
+    const room = this.state.room;
+    const target = room.players.find((p) => p.id === id);
+    if (!target || target.host) return;
+    this.setState({
+      room: { ...room, players: room.players.filter((p) => p.id !== id) },
+      error: '',
+    });
+  };
+
+  copyCode = () => {
+    const code = this.state.room ? this.state.room.code : '';
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    if (!nav || !nav.clipboard) { this.setState({ error: 'Copy is not available here. Read the code out loud!' }); return; }
+    nav.clipboard.writeText(code)
+      .then(() => {
+        this.setState({ copied: true });
+        setTimeout(() => this.setState({ copied: false }), 1600);
+      })
+      .catch(() => this.setState({ error: 'Copy was blocked here. Read the code out loud!' }));
+  };
+
+  startGame = () => {
+    const { room, meId } = this.state;
+    if (!room) return;
+    const me = room.players.find((p) => p.id === meId);
+    if (!me || !me.host) { this.setState({ error: 'Only the Room Master can start the game.' }); return; }
+    if (room.players.length < MIN_PLAYERS) { this.setState({ error: 'You need at least ' + MIN_PLAYERS + ' players.' }); return; }
+    if (!room.players.every((p) => p.ready)) { this.setState({ error: 'Everyone has to tap Ready first.' }); return; }
+
+    const pair = pick(WORD_BANK);
+    const ids = room.players.map((p) => p.id);
+    const undercoverId = pick(ids);
+    // Seats go counterclockwise, starting from a random seat each game.
+    const start = Math.floor(Math.random() * ids.length);
+    const sequence = ids.slice(start).concat(ids.slice(0, start));
+    this.setState({
+      game: {
+        ...EMPTY_GAME,
+        category: pair.category, majority: pair.majority, undercover: pair.undercover,
+        undercoverId, sequence,
+      },
+      screen: 'reveal', error: '',
+    });
+  };
+
+  // ---------- secret word reveal ----------
+  showWord = () => this.patchGame({ revealShown: true });
+
+  nextReveal = () => {
+    const g = this.state.game;
+    const idx = g.revealIdx + 1;
+    if (idx >= g.sequence.length) {
+      this.setState({ game: { ...g, revealIdx: idx, revealShown: false, round: 1, turn: 0, done: {} }, screen: 'describe' });
+    } else {
+      this.setState({ game: { ...g, revealIdx: idx, revealShown: false } });
+    }
+  };
+
+  // ---------- description rounds ----------
+  completeTurn = () => {
+    const g = this.state.game;
+    const id = g.sequence[g.turn];
+    const done = { ...g.done, [id]: true };
+    const next = g.turn + 1;
+    if (next < g.sequence.length) {
+      this.setState({ game: { ...g, done, turn: next } });
+      return;
+    }
+    if (g.round === 1) {
+      this.setState({ game: { ...g, done: {}, turn: 0, round: 2 } });
+      return;
+    }
+    this.setState({ game: { ...g, done, turn: next }, screen: 'discuss' });
+  };
+
+  // ---------- voting ----------
+  startVoting = () => {
+    this.setState({
+      game: { ...this.state.game, votes: {}, counts: {}, candidates: null, tieCount: 0, voterIdx: 0, voteStep: 'handoff', pendingPick: null },
+      screen: 'vote',
+    });
+  };
+
+  startTieVote = () => {
+    this.setState({
+      game: { ...this.state.game, votes: {}, voterIdx: 0, voteStep: 'handoff', pendingPick: null },
+      screen: 'vote',
+    });
+  };
+
+  startChoosing = () => this.patchGame({ voteStep: 'choose', pendingPick: null });
+  pickVote = (id) => this.patchGame({ pendingPick: id });
+
+  lockVote = () => {
+    const { game: g, room } = this.state;
+    if (!g.pendingPick) return;
+    const voter = room.players[g.voterIdx];
+    const votes = { ...g.votes, [voter.id]: g.pendingPick };
+    const nextIdx = g.voterIdx + 1;
+    if (nextIdx < room.players.length) {
+      this.setState({ game: { ...g, votes, voterIdx: nextIdx, voteStep: 'handoff', pendingPick: null } });
+      return;
+    }
+    this.tally(votes);
+  };
+
+  tally = (votes) => {
+    const { game: g, room } = this.state;
+    const pool = g.candidates || room.players.map((p) => p.id);
+    const counts = {};
+    pool.forEach((id) => { counts[id] = 0; });
+    Object.keys(votes).forEach((voterId) => {
+      const target = votes[voterId];
+      if (counts[target] !== undefined) counts[target] += 1;
+    });
+    const max = Math.max(...pool.map((id) => counts[id]));
+    const top = pool.filter((id) => counts[id] === max);
+
+    if (top.length === 1) {
+      const eliminatedId = top[0];
+      // Undercover caught -> majority wins. Anyone else -> undercover wins.
+      const outcome = eliminatedId === g.undercoverId ? 'majority' : 'undercover';
+      this.setState({ game: { ...g, votes, counts, eliminatedId, outcome }, screen: 'results' });
+    } else {
+      this.setState({
+        game: { ...g, votes, counts, candidates: top, tieCount: g.tieCount + 1, voterIdx: 0, voteStep: 'handoff', pendingPick: null },
+        screen: 'tie',
+      });
+    }
+  };
+
+  // ---------- replay / exit ----------
+  playAgain = () => {
+    const room = this.state.room;
+    this.setState({
+      room: { ...room, players: room.players.map((p) => ({ ...p, ready: false })) },
+      game: null, screen: 'lobby', error: '',
+    });
+  };
+
+  backToLobby = () => this.setState({ game: null, screen: 'lobby', error: '' });
+
+  leaveRoom = () => this.setState({ room: null, meId: null, game: null, screen: 'landing', error: '', joinCode: '' });
+
+  // ---------- template values ----------
+  renderVals() {
+    const s = this.state;
+    const accent = this.props.accent ?? '#ff6b5b';
+    const room = s.room;
+    const players = room ? room.players : [];
+    const meId = s.meId;
+    const me = players.find((p) => p.id === meId);
+    const isHost = !!(me && me.host);
+    const g = s.game || EMPTY_GAME;
+    const nameOf = (id) => { const p = players.find((x) => x.id === id); return p ? p.name : '?'; };
+
+    const total = players.length;
+    const readyCount = players.filter((p) => p.ready).length;
+    const canStart = isHost && total >= MIN_PLAYERS && readyCount === total;
+    const startHint = total < MIN_PLAYERS
+      ? 'Need at least ' + MIN_PLAYERS + ' players to start'
+      : readyCount < total ? 'Waiting for everyone to tap Ready'
+      : isHost ? 'Everyone is ready. Start the game!'
+      : 'Waiting for the Room Master to start';
+
+    const playerRows = players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      initial: p.name.charAt(0).toUpperCase(),
+      badge: (p.host ? 'Room Master' : 'Player') + (p.id === meId ? ' (this device)' : ''),
+      statusText: p.ready ? 'Ready' : 'Not ready',
+      btnText: p.ready ? 'Ready ✓' : 'Tap when ready',
+      rowBg: p.ready ? '#e3f9ef' : '#2b2547',
+      rowInk: p.ready ? '#1d1830' : '#fdf6e3',
+      canRemove: isHost && !p.host,
+      toggle: () => this.toggleReady(p.id),
+      remove: () => this.removePlayer(p.id),
+    }));
+
+    const revealId = g.sequence[g.revealIdx];
+    const revealWord = revealId === g.undercoverId ? g.undercover : g.majority;
+    const lastReveal = g.revealIdx + 1 >= g.sequence.length;
+
+    const turnRows = g.sequence.map((id, i) => ({
+      name: nameOf(id),
+      n: i + 1,
+      statusText: g.done[id] ? 'Done ✓' : i === g.turn ? 'Speaking now' : 'Waiting',
+      rowBg: i === g.turn ? accent : g.done[id] ? '#15112a' : '#221d3a',
+      rowInk: i === g.turn ? '#1d1830' : '#fdf6e3',
+    }));
+    const doneCount = Object.keys(g.done).length;
+    const turnsPerRound = g.sequence.length || 1;
+    const currentId = g.sequence[g.turn];
+    const lastTurnOfRound = g.turn + 1 >= g.sequence.length;
+
+    const voter = players[g.voterIdx] || { id: '', name: '' };
+    const pool = g.candidates || players.map((p) => p.id);
+    const options = pool.filter((id) => id !== voter.id).map((id) => ({
+      id,
+      name: nameOf(id),
+      bg: g.pendingPick === id ? accent : '#fffaf0',
+      picked: g.pendingPick === id ? '✓' : '',
+      pick: () => this.pickVote(id),
+    }));
+
+    const tiedRows = (g.candidates || []).map((id) => ({
+      name: nameOf(id),
+      votesText: (g.counts[id] || 0) + (g.counts[id] === 1 ? ' vote' : ' votes'),
+    }));
+
+    const isMajorityWin = g.outcome === 'majority';
+    const eliminatedName = nameOf(g.eliminatedId);
+    const undercoverName = nameOf(g.undercoverId);
+    const voteRows = players.map((p) => ({
+      voter: p.name,
+      target: g.votes[p.id] ? nameOf(g.votes[p.id]) : '-',
+    }));
+    const tallyRows = players.map((p) => ({
+      name: p.name,
+      tag: p.id === g.undercoverId ? '  (undercover)' : '',
+      votesText: (g.counts[p.id] || 0) + (g.counts[p.id] === 1 ? ' vote' : ' votes'),
+    }));
+
+    const copyLabel = s.copied ? 'Copied!' : 'Copy room code';
+
+    return {
+      accent,
+      // screen flags
+      isLanding: s.screen === 'landing',
+      isCreate: s.screen === 'create',
+      isJoin: s.screen === 'join',
+      isLobby: s.screen === 'lobby',
+      isReveal: s.screen === 'reveal',
+      isDescribe: s.screen === 'describe',
+      isDiscuss: s.screen === 'discuss',
+      isVote: s.screen === 'vote',
+      isTie: s.screen === 'tie',
+      isResults: s.screen === 'results',
+      isHandoff: g.voteStep === 'handoff',
+      isChoose: g.voteStep === 'choose',
+      wordHidden: !g.revealShown,
+      wordShown: !!g.revealShown,
+      // shared
+      hasRoom: !!room,
+      roomCode: room ? room.code : '',
+      name: s.name,
+      joinCode: s.joinCode,
+      newFriend: s.newFriend,
+      error: s.error,
+      hasError: !!s.error,
+      isHost,
+      copyLabel,
+      // lobby
+      playerRows,
+      readyLabel: readyCount + '/' + total + ' ready',
+      readyPct: total ? Math.round((readyCount / total) * 100) : 0,
+      startDisabled: !canStart,
+      startHint,
+      // secret reveal
+      revealProgress: (g.revealIdx + 1) + ' of ' + turnsPerRound,
+      revealName: nameOf(revealId),
+      revealWord,
+      revealNextLabel: lastReveal ? 'Hide word & start round 1' : 'Hide word & pass phone',
+      // description rounds
+      roundLabel: 'Round ' + g.round + ' of 2',
+      doneLabel: doneCount + ' of ' + turnsPerRound + ' done',
+      progressPct: Math.round((doneCount / turnsPerRound) * 100),
+      currentName: nameOf(currentId),
+      turnRows,
+      nextTurnLabel: lastTurnOfRound && g.round === 2 ? 'Finish descriptions' : 'Done, next player',
+      // discussion
+      allNames: players.map((p) => ({ name: p.name })),
+      // voting
+      voterName: voter.name,
+      voteTitle: g.candidates ? 'Tie-breaker vote' : 'Secret vote',
+      voteProgress: 'Vote ' + Math.min(g.voterIdx + 1, total) + ' of ' + total,
+      voteNote: g.candidates
+        ? 'Only the tied players are on the ballot. You can\'t vote for yourself.'
+        : 'Pick one player you think is undercover. You can\'t vote for yourself.',
+      options,
+      lockDisabled: !g.pendingPick,
+      // tie
+      tieLabel: 'Tie ' + (g.tieCount || 1),
+      tiedRows,
+      // results
+      winBg: isMajorityWin ? 'linear-gradient(160deg,#3ecfb2,#ffc94d)' : 'linear-gradient(160deg,#ff6b5b,#9b8cff)',
+      winnerTitle: isMajorityWin ? 'Majority team wins!' : 'Undercover wins!',
+      resultLine: isMajorityWin
+        ? eliminatedName + ' was the undercover. Nice catch, team!'
+        : eliminatedName + ' was innocent. ' + undercoverName + ' hid in plain sight.',
+      majorityWord: g.majority,
+      undercoverWord: g.undercover,
+      categoryName: g.category,
+      undercoverName,
+      voteRows,
+      tallyRows,
+    };
+  }
+}
+</script>
+</body>
+</html>
