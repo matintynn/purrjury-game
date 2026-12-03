@@ -1,6 +1,6 @@
 # purrjury-game
 
-PURRJURY: a cat-themed party game for 3 to 8 players, each on their own phone. Everyone gets a secret word except the Undercover, who gets a slightly different one. Describe, discuss, then vote them out.
+PURRJURY: a cat-themed party game for 3 to 10 players, each on their own phone. Everyone gets a secret word except the Undercover, who gets a slightly different one. Describe, discuss, then vote them out.
 
 ## Run it
 

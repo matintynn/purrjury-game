@@ -10,7 +10,7 @@ export default function Home({ onCreate, onJoin }) {
           Who is <span style={{ color: ACCENT }}>undercover?</span>
         </h1>
         <p className="muted home-lede" style={{ margin: '14px 0 0', lineHeight: 1.45 }}>
-          Describe your word without saying it, then vote out the odd one out. 3 to 8 friends, one phone each.
+          Describe your word without saying it, then vote out the odd one out. 3 to 10 friends, one phone each.
         </p>
       </div>
       <div className="home-cards">
