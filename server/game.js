@@ -81,26 +81,81 @@ export function joinRoom(room, { code, name, playerId, avatar }) {
   room.notice = '';
 }
 
-/* Removes a player. Returns true when the room is now empty. */
+/* Removes a player (they left, or the host removed them while offline).
+   The game keeps going without them when it can. Returns true when the room is now empty. */
 export function removePlayer(room, playerId) {
   const leaving = room.players.find((p) => p.id === playerId);
   if (!leaving) return room.players.length === 0;
   room.players = room.players.filter((p) => p.id !== playerId);
   if (room.players.length === 0) return true;
   if (leaving.host) room.players[0].host = true;
-  // A running round can't continue without one of its players.
-  if (room.game && room.screen !== 'results') {
-    room.game = null;
-    room.screen = 'lobby';
-    room.players.forEach((p) => { p.ready = false; });
-    room.notice = leaving.name + ' left, so the round ended.';
-  } else if (room.screen === 'results') {
-    // Keep the results on screen, but nobody can be voted on any more.
-    room.notice = leaving.name + ' left the room.';
-  } else {
-    room.notice = leaving.name + ' left the room.';
+  const g = room.game;
+  if (g && room.screen !== 'results') {
+    if (playerId === g.undercoverId || room.players.length < MIN_PLAYERS) {
+      // Without the Undercover (or with under 3 players) the round can't finish.
+      room.game = null;
+      room.screen = 'lobby';
+      room.players.forEach((p) => { p.ready = false; });
+      room.notice = leaving.name + ' left, so the round ended.';
+      return false;
+    }
+    continueWithout(room, playerId);
+    room.notice = leaving.name + ' left. The game goes on without them.';
+    return false;
   }
+  room.notice = leaving.name + ' left the room.';
   return false;
+}
+
+function eliminate(room, eliminatedId) {
+  const g = room.game;
+  g.eliminatedId = eliminatedId;
+  g.outcome = eliminatedId === g.undercoverId ? 'majority' : 'undercover';
+  room.screen = 'results';
+}
+
+/* Takes a removed player out of the running round and moves the game on if they were holding it up. */
+function continueWithout(room, id) {
+  const g = room.game;
+  const strip = (o) => { const c = { ...o }; delete c[id]; return c; };
+  const idx = g.sequence.indexOf(id);
+  g.sequence = g.sequence.filter((x) => x !== id);
+  g.done = strip(g.done);
+  g.revealed = strip(g.revealed);
+  if (g.viewing === id) g.viewing = null;
+
+  if (room.screen === 'reveal' && room.players.every((p) => g.revealed[p.id])) {
+    g.turn = 0; g.round = 1; g.done = {};
+    room.screen = 'describe';
+  }
+  if (room.screen === 'describe') {
+    if (idx !== -1 && idx < g.turn) g.turn -= 1;
+    if (g.turn >= g.sequence.length) { // they were the last speaker of the round
+      if (g.round === 1) { g.round = 2; g.turn = 0; g.done = {}; } else room.screen = 'discuss';
+    }
+  }
+  if (room.screen === 'vote' || room.screen === 'tie') {
+    if (g.candidates) g.candidates = g.candidates.filter((x) => x !== id);
+    if (g.candidates && g.candidates.length === 1) { eliminate(room, g.candidates[0]); return; }
+    // Ballots cast by them, or for them, no longer count; those voters vote again.
+    const votes = {};
+    for (const [voter, target] of Object.entries(g.votes)) if (voter !== id && target !== id) votes[voter] = target;
+    g.votes = votes;
+    if (room.screen === 'vote') {
+      const next = resolveVotes(g, votes, room.players);
+      room.game = next.game;
+      room.screen = next.screen;
+    }
+  }
+}
+
+/* Room Master may remove someone who has gone offline and isn't coming back.
+   Throws if not allowed; the server then removes them with removePlayer. */
+export function assertCanRemove(room, hostId, targetId) {
+  requireHost(room, hostId);
+  const target = room.players.find((p) => p.id === targetId) || fail('That player already left.');
+  if (target.id === hostId) fail("You can't remove yourself. Use Leave room.");
+  if (target.connected) fail('You can only remove players who are offline.');
 }
 
 const player = (room, id) => room.players.find((p) => p.id === id) || fail('You are not in this room.');

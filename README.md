@@ -29,4 +29,8 @@ One free Render web service runs everything (screens + real-time server). Settin
 2. **New → Blueprint**, pick this repo, click **Apply**.
 3. Wait for the build, then open the `https://purrjury-….onrender.com` link and share it.
 
-Free plan: the server sleeps after ~15 minutes with no players; the first visit after that takes up to a minute to wake. Rooms are kept in memory, so they clear when it sleeps or redeploys. Pushing to `master` redeploys automatically.
+Free plan notes:
+- While any room is open, the server pings itself every 10 minutes so Render doesn't put it to sleep mid-game. With no rooms open it's allowed to sleep; the first visit after that takes up to a minute to wake.
+- Players keep their seat when their phone locks or they switch apps; they rejoin by opening the game again. The Room Master can remove someone who isn't coming back, and the game continues without them.
+- A room is cleared after everyone in it has been offline for 30 minutes.
+- Rooms live in memory, so a redeploy (any push to `master`) or a Render restart clears them. Avoid pushing during a game night.

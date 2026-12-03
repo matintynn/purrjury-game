@@ -8,7 +8,13 @@ import { Server } from 'socket.io';
 import * as G from './game.js';
 
 const PORT = Number(process.env.PORT) || 3001;
-const GRACE_MS = Number(process.env.PURRJURY_GRACE_MS) || 45_000; // time to reconnect before a seat is freed
+// Players keep their seat while offline (phone locked, app switched). A room is only cleared
+// once every player in it has been offline this long.
+const ROOM_IDLE_MS = Number(process.env.PURRJURY_ROOM_IDLE_MS) || 30 * 60_000;
+// Render's free plan sleeps after ~15 min without incoming requests, which wipes every room.
+// While a room is open, the server requests its own public URL to stay awake.
+const KEEP_AWAKE_URL = process.env.RENDER_EXTERNAL_URL;
+const KEEP_AWAKE_MS = 10 * 60_000;
 
 const app = express();
 const http = createServer(app);
@@ -17,7 +23,7 @@ const io = new Server(http, { cors: { origin: true } });
 const rooms = new Map();     // code -> room
 const sessions = new Map();  // token -> { code, playerId }
 const sockets = new Map();   // playerId -> socket
-const timers = new Map();    // playerId -> grace timeout
+const idleTimers = new Map(); // room code -> cleanup timeout (set when nobody in the room is connected)
 
 const newId = () => randomBytes(6).toString('hex');
 
@@ -28,20 +34,47 @@ function broadcast(room) {
   }
 }
 
-function leave(token) {
-  const sess = sessions.get(token);
+const tokenOf = (playerId) => {
+  for (const [token, sess] of sessions) if (sess.playerId === playerId) return token;
+  return null;
+};
+
+/* Take a player out of their room (left, removed by the host, or room cleanup). */
+function dropPlayer(playerId) {
+  const token = tokenOf(playerId);
+  const sess = token && sessions.get(token);
   if (!sess) return;
   sessions.delete(token);
-  clearTimeout(timers.get(sess.playerId));
-  timers.delete(sess.playerId);
-  const s = sockets.get(sess.playerId);
-  sockets.delete(sess.playerId);
+  const s = sockets.get(playerId);
+  sockets.delete(playerId);
   if (s) s.emit('state', null);
   const room = rooms.get(sess.code);
   if (!room) return;
-  if (G.removePlayer(room, sess.playerId)) rooms.delete(room.code);
-  else broadcast(room);
+  if (G.removePlayer(room, playerId)) closeRoom(room.code);
+  else { broadcast(room); checkIdle(room); }
 }
+
+function closeRoom(code) {
+  clearTimeout(idleTimers.get(code));
+  idleTimers.delete(code);
+  rooms.delete(code);
+  for (const [token, sess] of sessions) if (sess.code === code) sessions.delete(token);
+}
+
+/* Start the cleanup clock when nobody in the room is connected; stop it when someone is back. */
+function checkIdle(room) {
+  const anyoneHere = room.players.some((p) => p.connected);
+  clearTimeout(idleTimers.get(room.code));
+  idleTimers.delete(room.code);
+  if (!anyoneHere) {
+    idleTimers.set(room.code, setTimeout(() => {
+      const r = rooms.get(room.code);
+      if (r && !r.players.some((p) => p.connected)) closeRoom(room.code);
+    }, ROOM_IDLE_MS));
+  }
+}
+
+const leave = (token) => { const sess = sessions.get(token); if (sess) dropPlayer(sess.playerId); };
 
 io.on('connection', (socket) => {
   const token = typeof socket.handshake.auth?.token === 'string' ? socket.handshake.auth.token.slice(0, 64) : '';
@@ -51,12 +84,11 @@ io.on('connection', (socket) => {
   const resumed = sessions.get(token);
   const resumedRoom = resumed && rooms.get(resumed.code);
   if (resumedRoom && resumedRoom.players.some((p) => p.id === resumed.playerId)) {
-    clearTimeout(timers.get(resumed.playerId));
-    timers.delete(resumed.playerId);
     const old = sockets.get(resumed.playerId);
     if (old && old.id !== socket.id) old.disconnect(true);
     sockets.set(resumed.playerId, socket);
     resumedRoom.players.find((p) => p.id === resumed.playerId).connected = true;
+    checkIdle(resumedRoom);
     broadcast(resumedRoom);
   } else {
     if (resumed) sessions.delete(token);
@@ -124,6 +156,13 @@ io.on('connection', (socket) => {
   act('game:again', (room, pid) => G.playAgain(room, pid));
   act('game:lobby', (room, pid) => G.backToLobby(room, pid));
 
+  // Room Master removes an offline player. Handled outside act() because it also ends their session.
+  on('player:remove', ({ playerId }) => {
+    const { room, pid } = current();
+    G.assertCanRemove(room, pid, playerId);
+    dropPlayer(playerId);
+  });
+
   socket.on('disconnect', () => {
     const sess = sessions.get(token);
     if (!sess || sockets.get(sess.playerId) !== socket) return;
@@ -134,9 +173,18 @@ io.on('connection', (socket) => {
     if (p) p.connected = false;
     G.releaseViewing(room, sess.playerId);
     broadcast(room);
-    timers.set(sess.playerId, setTimeout(() => leave(token), GRACE_MS));
+    checkIdle(room); // the seat stays; only an all-offline room gets cleaned up later
   });
 });
+
+app.get('/healthz', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
+
+if (KEEP_AWAKE_URL) {
+  setInterval(() => {
+    if (rooms.size === 0) return; // nobody playing: let the free server sleep
+    fetch(KEEP_AWAKE_URL + '/healthz').catch(() => {});
+  }, KEEP_AWAKE_MS).unref();
+}
 
 // Production: serve the built front end from the same port.
 if (process.env.NODE_ENV === 'production') {

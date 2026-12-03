@@ -9,7 +9,7 @@ import { resolveVotes } from '../server/game.js';
 const PORT = 3999;
 const URL = `http://localhost:${PORT}`;
 const server = spawn(process.execPath, ['server/index.js'], {
-  env: { ...process.env, PORT: String(PORT), PURRJURY_GRACE_MS: '400' }, stdio: ['ignore', 'pipe', 'inherit'],
+  env: { ...process.env, PORT: String(PORT), PURRJURY_ROOM_IDLE_MS: '1500' }, stdio: ['ignore', 'pipe', 'inherit'],
 });
 await new Promise((res) => server.stdout.on('data', (d) => d.toString().includes('PURRJURY server') && res()));
 
@@ -186,16 +186,129 @@ try {
   await Promise.all(players.map((p) => p.until((s) => s.screen === 'lobby' && s.game === null)));
   ok('Return to lobby');
 
-  console.log('Disconnects');
+  console.log('Disconnects (phones sleeping, switching apps)');
   b.s.disconnect();
   await a.until((s) => s.room.players.find((p) => p.name === 'Bo').connected === false);
+  await wait(1000); // longer than the old 45s rule, scaled down
+  assert.equal(a.state.room.players.length, 3);
+  ok('an offline player keeps their seat in the lobby');
+  assert.match((await c.send('player:remove', { playerId: b.state.me })).error, /Room Master/);
+  assert.match((await a.send('player:remove', { playerId: c.state.me })).error, /offline/);
+  ok('only the host can remove, and only offline players');
   const b2 = client('B2', b.token);
   await b2.until((s) => s && s.room && s.room.code === code);
-  ok('reload keeps the seat (same token)');
-  b2.s.disconnect();
-  await a.until((s) => s.room.players.length === 2, 3000);
-  ok('seat freed after the grace period');
-  a.s.disconnect(); c.s.disconnect(); e.s.disconnect(); d.s.disconnect();
+  await a.until((s) => s.room.players.find((p) => p.name === 'Bo').connected);
+  ok('coming back (same token) reclaims the seat');
+  // host steps away (e.g. to share the code) and comes back
+  a.s.disconnect();
+  await wait(1000);
+  const a2 = client('A2', a.token);
+  await a2.until((s) => s && s.room && s.room.players.find((p) => p.host).name === 'Ana');
+  ok('the host keeps their room and host role after stepping away');
+  a2.s.disconnect(); b2.s.disconnect(); c.s.disconnect(); e.s.disconnect(); d.s.disconnect();
+
+  /* A fresh ready room of n players (first one is host). */
+  async function readyRoom(names) {
+    const ps = names.map((n) => client(n));
+    await ps[0].until((s) => s === null);
+    assert.ok((await ps[0].send('room:create', { name: names[0] })).ok);
+    await ps[0].until((s) => s && s.room);
+    const rc = ps[0].state.room.code;
+    for (const p of ps.slice(1)) assert.ok((await p.send('room:join', { code: rc, name: p.label })).ok);
+    await ps[0].until((s) => s.room.players.length === names.length);
+    for (const p of ps) assert.ok((await p.send('player:ready')).ok);
+    await ps[0].until((s) => s.room.players.every((p) => p.ready));
+    return ps;
+  }
+  const undercoverOf = (ps) => {
+    const words = ps.map((p) => p.state.game.myWord);
+    return ps.find((p, i) => words.filter((w) => w === words[i]).length === 1);
+  };
+  const revealAll = async (ps) => {
+    for (const p of ps) { assert.ok((await p.send('word:show')).ok); await p.until((s) => s.game.myWord); assert.ok((await p.send('word:hide')).ok); }
+  };
+
+  console.log('Mid-game drop-outs');
+  {
+    const ps = await readyRoom(['H1', 'X2', 'X3', 'X4', 'X5']);
+    assert.ok((await ps[0].send('game:start')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
+    // everyone's phone locks during the game, then wakes up
+    for (const p of ps) p.s.disconnect();
+    await wait(800);
+    const back = ps.map((p) => client(p.label + "'", p.token));
+    await Promise.all(back.map((p) => p.until((s) => s && s.screen === 'reveal')));
+    await back[0].until((s) => s.room.players.every((p) => p.connected));
+    ok('every phone locks mid-game and comes back: same room, same game');
+    await revealAll(back);
+    await Promise.all(back.map((p) => p.until((s) => s.screen === 'describe')));
+    const uc = undercoverOf(back);
+    // an innocent player whose turn it is goes away for good
+    const seq = back[0].state.game.sequence;
+    const gone = back.find((p) => p !== back[0] && p !== uc && p.state.me === seq[back[0].state.game.turn])
+      || back.find((p) => p !== back[0] && p !== uc);
+    gone.s.disconnect();
+    await back[0].until((s) => s.room.players.find((p) => p.id === gone.state.me).connected === false);
+    assert.ok((await back[0].send('player:remove', { playerId: gone.state.me })).ok);
+    const rest = back.filter((p) => p !== gone);
+    await Promise.all(rest.map((p) => p.until((s) => s.room.players.length === 4 && s.screen === 'describe')));
+    assert.match(rest[0].state.notice, /goes on without them/);
+    ok('host removes an offline innocent player: the round continues');
+    for (let round = 1; round <= 2; round++) {
+      for (let i = 0; i < 4; i++) {
+        const who = rest.find((p) => p.state.me === rest[0].state.game.sequence[rest[0].state.game.turn]);
+        assert.ok((await who.send('turn:done', { clue: 'c' + round + i })).ok);
+        await wait(20);
+      }
+    }
+    await Promise.all(rest.map((p) => p.until((s) => s.screen === 'discuss')));
+    assert.ok((await rest[0].send('vote:open')).ok);
+    await Promise.all(rest.map((p) => p.until((s) => s.screen === 'vote')));
+    // three vote, then the last voter's phone dies and the host removes them: the vote resolves
+    const voters = rest.filter((p) => p !== uc).slice(0, 2).concat(uc);
+    const last = rest.find((p) => !voters.includes(p));
+    for (const v of voters) assert.ok((await v.send('vote:lock', { targetId: v === uc ? voters[0].state.me : uc.state.me })).ok);
+    if (last === rest[0]) {
+      ok('(skipped vote-removal check: host was last voter)');
+    } else {
+      last.s.disconnect();
+      await rest[0].until((s) => s.room.players.find((p) => p.id === last.state.me).connected === false);
+      assert.ok((await rest[0].send('player:remove', { playerId: last.state.me })).ok);
+      await rest[0].until((s) => s.screen === 'results' || s.screen === 'tie' || (s.screen === 'vote' && s.game.votedIds.length < 3));
+      ok('removing the last missing voter lets the vote finish (screen: ' + rest[0].state.screen + ')');
+    }
+    rest.forEach((p) => p.s.disconnect());
+  }
+  {
+    const ps = await readyRoom(['H1', 'Y2', 'Y3', 'Y4']);
+    assert.ok((await ps[0].send('game:start')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
+    await revealAll(ps);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'describe')));
+    const uc = undercoverOf(ps);
+    if (uc === ps[0]) ok('(skipped: host was the Undercover this time)');
+    else {
+      uc.s.disconnect();
+      await ps[0].until((s) => s.room.players.find((p) => p.id === uc.state.me).connected === false);
+      assert.ok((await ps[0].send('player:remove', { playerId: uc.state.me })).ok);
+      await ps[0].until((s) => s.screen === 'lobby' && s.game === null);
+      ok('removing the Undercover ends the round, room stays open');
+    }
+    ps.forEach((p) => p.s.disconnect());
+  }
+
+  console.log('Room cleanup');
+  {
+    const ps = await readyRoom(['Z1', 'Z2', 'Z3']);
+    const rc = ps[0].state.room.code;
+    ps.forEach((p) => p.s.disconnect());
+    await wait(2000); // longer than PURRJURY_ROOM_IDLE_MS in this test
+    const late = client('late');
+    await late.until((s) => s === null);
+    assert.match((await late.send('room:join', { code: rc, name: 'Late' })).error, /No room called/);
+    ok('a room is cleared only after everyone in it has been offline for the idle time');
+    late.s.disconnect();
+  }
 
   console.log('10-player game');
   const crowd = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10'].map((n) => client(n));

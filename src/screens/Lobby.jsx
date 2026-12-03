@@ -43,7 +43,7 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
         <div className="bar" style={{ margin: '0 4px' }}><div style={{ width: (total ? Math.round((readyCount / total) * 100) : 0) + '%' }} /></div>
         {players.map((p) => {
           const mine = p.id === me.id;
-          const note = [!p.avatarDone && 'making character…', !p.connected && 'offline'].filter(Boolean).join(' · ');
+          const note = [!p.avatarDone && 'making character…', !p.connected && 'offline, seat saved'].filter(Boolean).join(' · ');
           return (
             <div key={p.id} className="row" style={{ background: 'var(--chip-idle)', padding: 8, gap: 8, border: '2px solid ' + (p.ready ? 'var(--teal)' : 'transparent') }}>
               <Avatar config={p.avatar} size={40} label={p.name + "'s avatar"} />
@@ -57,7 +57,11 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
                   </div>
                 )}
               </div>
-              {mine ? (
+              {!mine && !p.connected ? (
+                isHost
+                  ? <button onClick={() => act('player:remove', { playerId: p.id })} disabled={busy} className="btn-secondary" style={{ flex: 'none' }}>Remove</button>
+                  : <span className="status-chip" style={{ background: 'var(--card)', color: 'var(--faint)' }}>Offline</span>
+              ) : mine ? (
                 <button onClick={() => act('player:ready')} disabled={busy} className="btn-secondary" aria-pressed={p.ready}
                   style={{ background: p.ready ? 'var(--teal)' : accent, flex: 'none' }}>
                   {p.ready ? 'Ready ✓' : 'Ready?'}

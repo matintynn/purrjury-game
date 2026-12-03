@@ -13,6 +13,7 @@ import Discuss from './screens/Discuss.jsx';
 import Vote from './screens/Vote.jsx';
 import Tie from './screens/Tie.jsx';
 import Results from './screens/Results.jsx';
+import Offline from './components/Offline.jsx';
 
 export const ACCENT = '#ff6b5b';
 
@@ -121,6 +122,7 @@ export default function App() {
     else if (view.screen === 'vote') body = <Vote ctx={ctx} />;
     else if (view.screen === 'tie') body = <Tie ctx={ctx} />;
     else if (view.screen === 'results') body = <Results ctx={ctx} onLeave={leaveRoom} />;
+    if (view.screen !== 'lobby') body = <>{<Offline ctx={ctx} />}{view.notice && view.screen !== 'results' && <div role="status" className="pill" style={{ display: 'block', textTransform: 'none', textAlign: 'center', color: 'var(--yellow)', marginBottom: 14 }}>{view.notice}</div>}{body}</>;
   }
 
   return (
