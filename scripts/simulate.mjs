@@ -112,27 +112,35 @@ try {
   assert.match((await b.send('game:start')).error, /Room Master/);
   ok('start blocked until everyone is ready; only host can start');
 
-  // character pick: one per room
-  const av = { preset: 'avatar-05', evil: '<script>' };
-  assert.ok((await b.send('avatar:save', { avatar: av })).ok);
-  await a.until((s) => s.room.players.find((p) => p.name === 'Bo').avatarDone);
-  const bAv = a.state.room.players.find((p) => p.name === 'Bo').avatar;
-  assert.equal(bAv.preset, 'avatar-05'); assert.equal(bAv.evil, undefined);
+  // characters: everyone gets a random free one; one per room
+  const presetOf = (name) => a.state.room.players.find((p) => p.name === name).avatar.preset;
+  await a.until((s) => s.room.players.every((p) => p.avatar.preset));
+  const given = ['Ana', 'Bo', 'Cy'].map(presetOf);
+  assert.equal(new Set(given).size, 3);
+  ok('every player gets a random character on join, no duplicates, no face builder');
+  const free = (n) => Array.from({ length: 12 }, (_, i) => 'avatar-' + String(i + 1).padStart(2, '0'))
+    .filter((id) => !a.state.room.players.some((p) => p.avatar.preset === id)).slice(0, n);
+  const [f1, f2] = free(2);
+  assert.ok((await b.send('avatar:save', { avatar: { preset: f1, evil: '<script>' } })).ok);
+  await a.until((s) => presetOf('Bo') === f1 && s.room.players.find((p) => p.name === 'Bo').avatarDone);
+  assert.equal(a.state.room.players.find((p) => p.name === 'Bo').avatar.evil, undefined);
   ok('character saved, unknown keys dropped');
-  assert.match((await c.send('avatar:set', { avatar: { preset: 'avatar-05' } })).error, /already picked/);
-  assert.match((await c.send('avatar:save', { avatar: {} })).error, /Pick a character/);
-  assert.match((await c.send('avatar:set', { avatar: { preset: 'avatar-99' } })) .ok ? 'ok' : '', /ok/);
-  assert.equal(a.state.room.players.find((p) => p.name === 'Cy').avatar.preset, undefined);
-  ok('a taken character is refused; unknown ids ignored; save needs a pick');
-  assert.ok((await b.send('avatar:set', { avatar: { preset: 'avatar-06' } })).ok);
-  assert.ok((await c.send('avatar:set', { avatar: { preset: 'avatar-05' } })).ok);
+  assert.match((await c.send('avatar:set', { avatar: { preset: f1 } })).error, /already picked/);
+  const cyBefore = presetOf('Cy');
+  assert.ok((await c.send('avatar:set', { avatar: { preset: 'avatar-99' } })).ok);
+  assert.ok((await c.send('avatar:save', { avatar: {} })).ok);
+  await a.until(() => true);
+  assert.equal(presetOf('Cy'), cyBefore);
+  ok('a taken character is refused; unknown ids keep your current one');
+  assert.ok((await b.send('avatar:set', { avatar: { preset: f2 } })).ok);
+  assert.ok((await c.send('avatar:set', { avatar: { preset: f1 } })).ok);
   ok('switching frees the old character for others');
 
   // full room
-  assert.ok((await d.send('room:join', { code, name: 'Di', avatar: { preset: 'avatar-06' } })).ok);
+  assert.ok((await d.send('room:join', { code, name: 'Di', avatar: { preset: f2 } })).ok);
   await a.until((s) => s.room.players.length === 4);
-  assert.equal(a.state.room.players.find((p) => p.name === 'Di').avatar.preset, undefined);
-  ok('a saved character that is already taken is dropped on join');
+  assert.ok(presetOf('Di') && presetOf('Di') !== f2);
+  ok('a saved character that is already taken is swapped for a random free one on join');
   const extras = ['Ev', 'Fy', 'Gu', 'Hal', 'Ivy', 'Jo'].map((n) => client(n));
   for (const x of extras) assert.ok((await x.send('room:join', { code, name: x.label })).ok);
   await a.until((s) => s.room.players.length === 10);
@@ -318,6 +326,8 @@ try {
   const code8 = crowd[0].state.room.code;
   for (const p of crowd.slice(1)) assert.ok((await p.send('room:join', { code: code8, name: p.label })).ok);
   await crowd[0].until((s) => s.room.players.length === 10);
+  assert.equal(new Set(crowd[0].state.room.players.map((p) => p.avatar.preset)).size, 10);
+  ok('10 players all get different characters');
   for (const p of crowd) assert.ok((await p.send('player:ready')).ok);
   await crowd[0].until((s) => s.room.players.every((p) => p.ready));
   await playToVote(crowd);

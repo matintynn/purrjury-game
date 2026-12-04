@@ -49,6 +49,17 @@ export function cleanAvatar(input) {
   return out;
 }
 
+/* Every player always has a placeholder character: their saved one if it's free, otherwise a random free one. */
+function assignAvatar(avatar, takenPlayers) {
+  const av = cleanAvatar(avatar);
+  const taken = new Set(takenPlayers.map((p) => p.avatar.preset));
+  if (!av.preset || taken.has(av.preset)) {
+    const free = PRESETS.filter((id) => !taken.has(id));
+    av.preset = pickOne(free.length ? free : PRESETS);
+  }
+  return av;
+}
+
 const cleanText = (s, max) => (typeof s === 'string' ? s.trim().replace(/\s+/g, ' ').slice(0, max) : '');
 
 /* ---------- room + lobby ---------- */
@@ -58,7 +69,7 @@ export function createRoom({ code, roomName, name, playerId, avatar }) {
   return {
     code,
     name: cleanText(roomName, 24) || 'Game night',
-    players: [{ id: playerId, name: n, host: true, ready: false, avatar: cleanAvatar(avatar), avatarDone: false, connected: true }],
+    players: [{ id: playerId, name: n, host: true, ready: false, avatar: assignAvatar(avatar, []), avatarDone: false, connected: true }],
     game: null,
     screen: 'lobby',
     notice: '',
@@ -75,8 +86,7 @@ export function joinRoom(room, { code, name, playerId, avatar }) {
   if (room.game) fail('A game is already running. Wait for the next lobby.');
   if (room.players.length >= MAX_PLAYERS) fail('That room is full.');
   if (room.players.some((p) => p.name.toLowerCase() === n.toLowerCase())) fail('Someone already has that name.');
-  const av = cleanAvatar(avatar);
-  if (av.preset && room.players.some((p) => p.avatar.preset === av.preset)) delete av.preset;
+  const av = assignAvatar(avatar, room.players);
   room.players.push({ id: playerId, name: n, host: false, ready: false, avatar: av, avatarDone: false, connected: true });
   room.notice = '';
 }
@@ -166,7 +176,8 @@ export function setAvatar(room, id, avatar) {
   requireScreen(room, 'lobby');
   if (room.game) fail('A game is already running.');
   const av = cleanAvatar(avatar);
-  if (av.preset && room.players.some((p) => p.id !== id && p.avatar.preset === av.preset)) {
+  if (!av.preset) av.preset = player(room, id).avatar.preset; // never drop back to no character
+  if (room.players.some((p) => p.id !== id && p.avatar.preset === av.preset)) {
     fail('Someone already picked that character. Choose another one.');
   }
   player(room, id).avatar = av;
