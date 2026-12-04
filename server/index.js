@@ -150,6 +150,7 @@ io.on('connection', (socket) => {
   act('word:show', (room, pid) => G.showWord(room, pid));
   act('word:hide', (room, pid) => G.hideWord(room, pid));
   act('turn:done', (room, pid, { clue }) => G.completeTurn(room, pid, clue));
+  act('chat:send', (room, pid, { text }) => G.sendChat(room, pid, text));
   act('vote:open', (room, pid) => G.startVote(room, pid));
   act('vote:tie', (room, pid) => G.startTieVote(room, pid));
   act('vote:lock', (room, pid, { targetId }) => G.lockVote(room, pid, targetId));

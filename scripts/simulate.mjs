@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { io } from 'socket.io-client';
 import assert from 'node:assert/strict';
 import { WORD_BANK } from '../server/wordBank.js';
-import { resolveVotes } from '../server/game.js';
+import { resolveVotes, createRoom, startGame } from '../server/game.js';
 
 const PORT = 3999;
 const URL = `http://localhost:${PORT}`;
@@ -15,6 +15,7 @@ await new Promise((res) => server.stdout.on('data', (d) => d.toString().includes
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let passed = 0;
+let chatTested = false;
 const ok = (msg) => { passed += 1; console.log('  ✓', msg); };
 
 function client(label, token = label + Math.random()) {
@@ -83,6 +84,17 @@ async function playToVote(players, start = true) {
   ok('two describe rounds → discuss');
   for (const p of players) assert.equal(p.state.game.clues.length, players.length * 2);
   ok('each turn needs a clue (not empty, not your own word); every phone sees all clues');
+  if (!chatTested) {
+    chatTested = true;
+    const [p0, p1] = players;
+    assert.ok((await p0.send('chat:send', { text: 'who said late night??' })).ok);
+    await Promise.all(players.map((p) => p.until((s) => s.game.chat.length === 1)));
+    assert.equal(p1.state.game.chat[0].text, 'who said late night??');
+    assert.match((await p0.send('chat:send', { text: 'again' })).error, /Slow down/);
+    assert.match((await p1.send('chat:send', { text: 'mine is ' + p1.state.game.myWord })).error, /contains your word/);
+    assert.match((await p1.send('chat:send', { text: '  ' })).error, /Type a message/);
+    ok('chat: everyone sees messages; own word blocked; flood guard');
+  }
   assert.match((await players[1].send('vote:open')).error, /Room Master/);
   assert.ok((await host.send('vote:open')).ok);
   await Promise.all(players.map((p) => p.until((s) => s.screen === 'vote')));
@@ -171,6 +183,15 @@ try {
   await c.send('vote:lock', { targetId: id(b) });
   await Promise.all(players.map((p) => p.until((s) => s.screen === 'results')));
   const r = a.state.game.results;
+  {
+    const uc = r.undercoverId;
+    const expect = {};
+    if (r.outcome === 'majority') players.forEach((p) => { if (id(p) !== uc) expect[id(p)] = 1; });
+    else expect[uc] = 3;
+    assert.deepEqual(r.awarded, expect);
+    for (const p of players) assert.equal(a.state.scores[id(p)] || 0, expect[id(p)] || 0);
+    ok('scores: catch the Undercover +1 each, Undercover escapes +3');
+  }
   assert.equal(r.eliminatedId, id(b));
   assert.equal(r.outcome, r.undercoverId === id(b) ? 'majority' : 'undercover');
   ok('tie-breaker resolves → results (' + r.outcome + ' wins, ' + r.category + ')');
@@ -189,6 +210,13 @@ try {
   await c.send('vote:lock', { targetId: id(b) });
   await a.until((s) => s.screen === 'results');
   assert.notEqual(a.state.game.results.majority, firstPair);
+  {
+    const r2 = a.state.game.results;
+    const total = Object.values(a.state.scores).reduce((x, y) => x + y, 0);
+    const sum1 = Object.values(r.awarded).reduce((x, y) => x + y, 0) + Object.values(r2.awarded).reduce((x, y) => x + y, 0);
+    assert.equal(total, sum1);
+    ok('scores add up across games in the same room');
+  }
   ok('second game used a different word pair');
   assert.ok((await a.send('game:lobby')).ok);
   await Promise.all(players.map((p) => p.until((s) => s.screen === 'lobby' && s.game === null)));
@@ -340,6 +368,19 @@ try {
   assert.equal(undercovers.size, 2);
   ok('10 players play a full game; exactly two different words dealt, each phone saw only its own');
   crowd.forEach((p) => p.s.disconnect());
+
+  console.log('Word pairs');
+  {
+    const room = createRoom({ code: 'TST000', name: 'H', playerId: 'h' });
+    room.players.push({ id: 'x', name: 'X', avatar: {}, ready: true }, { id: 'y', name: 'Y', avatar: {}, ready: true });
+    room.players[0].ready = true;
+    const seen = [];
+    for (let i = 0; i < WORD_BANK.length; i++) { startGame(room, 'h'); seen.push(room.game.majority); room.screen = 'results'; }
+    assert.equal(new Set(seen).size, WORD_BANK.length);
+    startGame(room, 'h');
+    assert.notEqual(room.game.majority, seen[seen.length - 1]);
+    ok('no word pair repeats until all ' + WORD_BANK.length + ' are played, then it starts over');
+  }
 
   console.log('Vote resolution unit');
   const res = resolveVotes({ candidates: null, tieCount: 0, undercoverId: 'x' }, { x: 'y', y: 'x', z: 'x' }, [{ id: 'x' }, { id: 'y' }, { id: 'z' }]);

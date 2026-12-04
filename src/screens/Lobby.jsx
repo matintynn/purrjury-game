@@ -14,9 +14,16 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
     : readyCount < total ? 'Waiting for everyone to tap Ready'
     : 'Everyone is ready. Start the game!';
 
-  const copyCode = () => {
-    if (!navigator.clipboard) { setError('Copy is not available here. Read the code out loud!'); return; }
-    navigator.clipboard.writeText(view.room.code)
+  // Invite link opens the Join screen with the code filled in.
+  const inviteUrl = location.origin + '/?room=' + view.room.code;
+  const shareInvite = async () => {
+    const text = 'Join my PURRJURY game "' + view.room.name + '" (room ' + view.room.code + ')';
+    if (navigator.share) {
+      try { await navigator.share({ title: 'PURRJURY', text, url: inviteUrl }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; } // closed the share sheet
+    }
+    if (!navigator.clipboard) { setError('Sharing is not available here. Read the code out loud!'); return; }
+    navigator.clipboard.writeText(inviteUrl)
       .then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); })
       .catch(() => setError('Copy was blocked here. Read the code out loud!'));
   };
@@ -28,7 +35,7 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
         <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em' }}>Room code</div>
         <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: '.12em', lineHeight: 1.1 }}>{view.room.code}</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button onClick={copyCode} className="btn-secondary">{copied ? 'Copied!' : 'Copy code'}</button>
+          <button onClick={shareInvite} className="btn-secondary">{copied ? 'Link copied!' : 'Share invite'}</button>
           <button onClick={onEditAvatar} className="btn-secondary">Edit my character</button>
         </div>
       </div>

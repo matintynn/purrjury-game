@@ -84,6 +84,19 @@ export default function App() {
     };
   }, [view, busy, act, error]);
 
+  // "Your turn" alert: buzz the phone (where supported) and flag the browser tab,
+  // so remote players who switched apps notice when the game needs them.
+  const needsMe = !!(ctx && ctx.me && ctx.g && (
+    (view.screen === 'describe' && ctx.g.sequence[ctx.g.turn] === ctx.me.id) ||
+    (view.screen === 'vote' && !ctx.g.votedIds.includes(ctx.me.id))
+  ));
+  useEffect(() => {
+    if (!needsMe) { document.title = 'PURRJURY'; return undefined; }
+    try { navigator.vibrate?.([120, 80, 120]); } catch { /* not supported */ }
+    document.title = '🐾 Your turn! · PURRJURY';
+    return () => { document.title = 'PURRJURY'; };
+  }, [needsMe, view && view.screen]);
+
   // Leaving the room: back to Home.
   const leaveRoom = async () => {
     await act('room:leave');

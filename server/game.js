@@ -27,6 +27,8 @@ const EMPTY_GAME = {
   category: '', majority: '', undercover: '', undercoverId: null, sequence: [],
   round: 1, turn: 0, done: {}, revealed: {}, viewing: null, votes: {}, counts: {},
   clues: [], // [{ round, playerId, text }] public: everyone sees them, so remote players can follow
+  chat: [],  // [{ id, playerId, text }] discussion chat for this game
+  awarded: null, // playerId -> points won this game, set once when results arrive
   candidates: null, tieCount: 0, eliminatedId: null, outcome: null,
 };
 
@@ -74,6 +76,8 @@ export function createRoom({ code, roomName, name, playerId, avatar }) {
     screen: 'lobby',
     notice: '',
     lastPair: null,
+    usedPairs: [], // word pairs already played in this room, so none repeat until all 40 are used
+    scores: {},    // playerId -> points for the night
   };
 }
 
@@ -99,6 +103,7 @@ export function removePlayer(room, playerId) {
   room.players = room.players.filter((p) => p.id !== playerId);
   if (room.players.length === 0) return true;
   if (leaving.host) room.players[0].host = true;
+  delete room.scores[playerId];
   const g = room.game;
   if (g && room.screen !== 'results') {
     if (playerId === g.undercoverId || room.players.length < MIN_PLAYERS) {
@@ -117,11 +122,28 @@ export function removePlayer(room, playerId) {
   return false;
 }
 
+/* Points: when the majority catch the Undercover, every majority player gets 1.
+   When the Undercover escapes, they get 3. Awarded once per game. */
+export const POINTS = { majorityCatch: 1, undercoverEscape: 3 };
+function settle(room) {
+  const g = room.game;
+  if (!g || room.screen !== 'results' || g.awarded) return;
+  const awarded = {};
+  if (g.outcome === 'majority') {
+    room.players.forEach((p) => { if (p.id !== g.undercoverId) awarded[p.id] = POINTS.majorityCatch; });
+  } else if (room.players.some((p) => p.id === g.undercoverId)) {
+    awarded[g.undercoverId] = POINTS.undercoverEscape;
+  }
+  for (const [id, pts] of Object.entries(awarded)) room.scores[id] = (room.scores[id] || 0) + pts;
+  g.awarded = awarded;
+}
+
 function eliminate(room, eliminatedId) {
   const g = room.game;
   g.eliminatedId = eliminatedId;
   g.outcome = eliminatedId === g.undercoverId ? 'majority' : 'undercover';
   room.screen = 'results';
+  settle(room);
 }
 
 /* Takes a removed player out of the running round and moves the game on if they were holding it up. */
@@ -155,6 +177,7 @@ function continueWithout(room, id) {
       const next = resolveVotes(g, votes, room.players);
       room.game = next.game;
       room.screen = next.screen;
+      settle(room);
     }
   }
 }
@@ -202,9 +225,11 @@ export function startGame(room, id) {
   if (room.players.length < MIN_PLAYERS) fail('You need at least ' + MIN_PLAYERS + ' players.');
   if (room.screen === 'lobby' && !room.players.every((p) => p.ready)) fail('Everyone has to tap Ready first.');
 
-  // New pair every game: avoid repeating the previous one.
-  const choices = WORD_BANK.filter((w) => w !== room.lastPair);
+  // New pair every game, no repeats until every pair has been played (then start over).
+  let choices = WORD_BANK.filter((w) => !room.usedPairs.includes(w));
+  if (!choices.length) { room.usedPairs = []; choices = WORD_BANK.filter((w) => w !== room.lastPair); }
   const pair = pickOne(choices);
+  room.usedPairs.push(pair);
   const ids = room.players.map((p) => p.id);
   const undercoverId = pickOne(ids);
   const start = Math.floor(Math.random() * ids.length);
@@ -251,15 +276,16 @@ export function releaseViewing(room, id) {
 export const CLUE_MAX = 60;
 const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
+/* Only the player's own word is checked, so an error can't leak anything about the other word. */
+const saysOwnWord = (g, id, text) => norm(text).includes(norm(g.undercoverId === id ? g.undercover : g.majority));
+
 export function completeTurn(room, id, clue) {
   requireScreen(room, 'describe');
   const g = room.game;
   if (g.sequence[g.turn] !== id) fail("It's not your turn.");
   const text = cleanText(clue, CLUE_MAX);
   if (!text) fail('Type a short clue first.');
-  // Only the player's own word is checked, so the error can't leak anything about the other word.
-  const own = g.undercoverId === id ? g.undercover : g.majority;
-  if (norm(text).includes(norm(own))) fail("Your clue can't contain your word!");
+  if (saysOwnWord(g, id, text)) fail("Your clue can't contain your word!");
   g.clues = [...g.clues, { round: g.round, playerId: id, text }];
   const done = { ...g.done, [id]: true };
   const next = g.turn + 1;
@@ -267,6 +293,23 @@ export function completeTurn(room, id, clue) {
   if (g.round === 1) { g.done = {}; g.turn = 0; g.round = 2; return; }
   g.done = done; g.turn = next;
   room.screen = 'discuss';
+}
+
+/* ---------- discussion chat (for players who aren't in the room) ---------- */
+export const CHAT_MAX = 140;
+const CHAT_KEEP = 200;
+const lastChat = new Map(); // playerId -> time of last message (simple flood guard)
+export function sendChat(room, id, message) {
+  requireScreen(room, 'discuss', 'vote', 'tie');
+  player(room, id);
+  const g = room.game;
+  const text = cleanText(message, CHAT_MAX);
+  if (!text) fail('Type a message first.');
+  if (saysOwnWord(g, id, text)) fail("Careful, that message contains your word!");
+  const now = Date.now();
+  if (now - (lastChat.get(id) || 0) < 600) fail('Slow down a little.');
+  lastChat.set(id, now);
+  g.chat = [...g.chat, { id: now.toString(36) + Math.random().toString(36).slice(2, 6), playerId: id, text }].slice(-CHAT_KEEP);
 }
 
 /* ---------- voting ---------- */
@@ -315,6 +358,7 @@ export function lockVote(room, id, targetId) {
   const next = resolveVotes(g, { ...g.votes, [id]: targetId }, room.players);
   room.game = next.game;
   room.screen = next.screen;
+  settle(room);
 }
 
 /* ---------- replay ---------- */
@@ -350,6 +394,7 @@ export function viewFor(room, pid) {
       candidates: g.candidates,
       tieCount: g.tieCount,
       clues: g.clues,
+      chat: g.chat,
       counts: screen === 'tie' || screen === 'results' ? g.counts : {},
       // Only this player's own word, never the other word.
       myWord: showsWord ? (g.undercoverId === pid ? g.undercover : g.majority) : null,
@@ -361,6 +406,7 @@ export function viewFor(room, pid) {
         eliminatedId: g.eliminatedId,
         outcome: g.outcome,
         votes: g.votes,
+        awarded: g.awarded || {},
       } : null,
     };
   }
@@ -372,6 +418,7 @@ export function viewFor(room, pid) {
       players: room.players.map(({ id, name, host, ready, avatar, avatarDone, connected }) => ({ id, name, host, ready, avatar, avatarDone, connected })),
     },
     screen,
+    scores: room.scores,
     notice: room.notice,
     game,
   };

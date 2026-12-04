@@ -1,4 +1,5 @@
 import Avatar from '../components/Avatar.jsx';
+import Leaderboard from '../components/Leaderboard.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 
 const votesText = (n = 0) => n + (n === 1 ? ' vote' : ' votes');
@@ -57,6 +58,8 @@ export default function Results({ ctx, onLeave }) {
           );
         })}
       </div>
+
+      <Leaderboard ctx={ctx} awarded={r.awarded} />
 
       {view.notice && <div role="status" className="pill" style={{ textTransform: 'none', textAlign: 'center', color: 'var(--yellow)' }}>{view.notice}</div>}
       {error && <div role="alert" className="error">{error}</div>}

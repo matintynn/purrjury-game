@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import Chat from '../components/Chat.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 
 /* Secret ballot: the pick stays on this phone until it is locked in. */
@@ -13,7 +14,8 @@ export default function Vote({ ctx }) {
   const left = total - votesIn;
 
   return (
-    <div className="fade card stack" style={{ padding: '18px 14px' }}>
+    <div className="fade stack">
+    <div className="card stack" style={{ padding: '18px 14px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div className="eyebrow">{g.candidates ? 'Tie-breaker vote' : 'Secret vote'}</div>
         <div className="pill">{votesIn} of {total} voted</div>
@@ -47,6 +49,8 @@ export default function Vote({ ctx }) {
         </div>
       )}
       {error && <div role="alert" className="error">{error}</div>}
+    </div>
+    <Chat ctx={ctx} />
     </div>
   );
 }
