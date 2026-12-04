@@ -141,13 +141,17 @@ try {
   assert.match((await c.send('avatar:set', { avatar: { preset: f1 } })).error, /already picked/);
   const cyBefore = presetOf('Cy');
   assert.ok((await c.send('avatar:set', { avatar: { preset: 'avatar-99' } })).ok);
-  assert.ok((await c.send('avatar:save', { avatar: {} })).ok);
   await a.until(() => true);
   assert.equal(presetOf('Cy'), cyBefore);
   ok('a taken character is refused; unknown ids keep your current one');
-  assert.ok((await b.send('avatar:set', { avatar: { preset: f2 } })).ok);
-  assert.ok((await c.send('avatar:set', { avatar: { preset: f1 } })).ok);
+  const anaBefore = presetOf('Ana');
+  assert.ok((await a.send('avatar:set', { avatar: { preset: f2 } })).ok);
+  assert.ok((await c.send('avatar:set', { avatar: { preset: anaBefore } })).ok);
+  assert.ok((await c.send('avatar:save', { avatar: { preset: anaBefore } })).ok);
   ok('switching frees the old character for others');
+  assert.match((await b.send('avatar:set', { avatar: { preset: free(1)[0] } })).error, /locked in/);
+  assert.match((await c.send('avatar:save', { avatar: { preset: free(1)[0] } })).error, /locked in/);
+  ok('once saved, a character is locked in for the room');
 
   // full room
   assert.ok((await d.send('room:join', { code, name: 'Di', avatar: { preset: f2 } })).ok);

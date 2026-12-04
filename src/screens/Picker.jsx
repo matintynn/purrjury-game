@@ -32,7 +32,7 @@ export default function Picker({ ctx, onDone }) {
     <div className="stack fade" style={{ gap: 12 }}>
       <div className="eyebrow">{view.room.name}</div>
       <h2 className="h-screen">Pick your character</h2>
-      <div className="muted" style={{ fontSize: 14, lineHeight: 1.4 }}>We picked one for you. Keep it, or tap another. Each character can only be picked once.</div>
+      <div className="muted" style={{ fontSize: 14, lineHeight: 1.4 }}>We picked one for you. Keep it, or tap another. Each character can only be picked once, and once you save, it's yours for the whole room.</div>
 
       <div className="card" style={{ background: 'var(--cream)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, color: 'var(--ink)' }}>
         <Avatar config={me.avatar} size={96} label="Your character" />
@@ -61,7 +61,7 @@ export default function Picker({ ctx, onDone }) {
       </div>
 
       {error && <div role="alert" className="error">{error}</div>}
-      <button onClick={save} className="btn" style={{ background: accent }} disabled={busy || !mine}>Looks good, save</button>
+      <button onClick={save} className="btn" style={{ background: accent }} disabled={busy || !mine}>Lock it in</button>
     </div>
   );
 }

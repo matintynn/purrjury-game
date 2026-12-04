@@ -320,17 +320,20 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .room-hero-label { margin-top: 6px; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; }
 .room-code-tiles { display: flex; gap: clamp(4px, 1.6vw, 8px); justify-content: center; flex-wrap: nowrap; margin-bottom: 4px; }
 .room-code-tile {
-  display: grid; place-items: center;
+  position: relative; isolation: isolate; display: grid; place-items: center;
   width: clamp(34px, 11vw, 52px); height: clamp(44px, 14vw, 62px);
-  font-size: clamp(24px, 8vw, 36px); font-weight: 800; color: var(--ink);
-  background: linear-gradient(180deg, #ffe08a, var(--yellow));
-  border-radius: 12px;
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), 0 4px 0 var(--card-shadow);
+  font-size: clamp(24px, 8vw, 36px); font-weight: 800; color: #0e0b1c;
+  background: #fff;
+  border: 3px solid rgba(14, 11, 28, .6); border-radius: 14px;
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.14), 0 5px 0 var(--card-shadow);
 }
-.room-code-tile:nth-child(n+4) { background: linear-gradient(180deg, #7fe6d2, var(--teal)); }
+/* same glossy top as the candy buttons */
+.room-code-tile::before {
+  content: ''; position: absolute; z-index: -1; left: 12%; right: 12%; top: 3px; height: 36%;
+  border-radius: 999px; background: linear-gradient(rgba(220, 215, 240, .9), rgba(255, 255, 255, 0)); pointer-events: none;
+}
 
-/* Lobby header buttons: 2 per row on phones, all in one row on wider screens */
-.room-actions { display: flex; flex-wrap: wrap; gap: 10px 8px; width: 100%; max-width: 560px; }
-.room-actions > button { flex: 1 1 calc(50% - 4px); min-width: 0; white-space: nowrap; }
-@media (min-width: 600px) { .room-actions > button { flex: 1 1 0; } }
-@media (max-width: 360px) { .room-actions > button { padding-left: 8px; padding-right: 8px; font-size: 13px; } }
+/* Lobby header buttons: all three in one row, even on small phones */
+.room-actions { display: flex; gap: 8px; width: 100%; max-width: 520px; }
+.room-actions > button { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+@media (max-width: 360px) { .room-actions { gap: 6px; } .room-actions > button { font-size: 12px; padding-left: 2px; padding-right: 2px; letter-spacing: 0; } }

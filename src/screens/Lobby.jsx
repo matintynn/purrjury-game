@@ -3,7 +3,7 @@ import Avatar from '../components/Avatar.jsx';
 
 const MIN_PLAYERS = 3;
 
-export default function Lobby({ ctx, onEditAvatar, onLeave }) {
+export default function Lobby({ ctx, onLeave }) {
   const { view, players, me, isHost, accent, act, error, setError, busy } = ctx;
   const [copied, setCopied] = useState(false);
   const total = players.length;
@@ -55,7 +55,6 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
           <button onClick={() => copy('link')} className="btn-secondary" style={{ background: 'var(--teal)' }}>{copied === 'link' ? 'Link copied ✓' : 'Copy link'}</button>
           <button onClick={() => copy('code')} className="btn-secondary" style={{ background: 'var(--yellow)' }}>{copied === 'code' ? 'Code copied ✓' : 'Copy code'}</button>
           {canShare && <button onClick={shareInvite} className="btn-secondary">Share…</button>}
-          <button onClick={onEditAvatar} className="btn-secondary" style={{ background: 'var(--violet)' }}>Edit character</button>
         </div>
         <div className="caption" style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{inviteUrl}</div>
       </div>

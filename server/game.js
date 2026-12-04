@@ -220,6 +220,7 @@ const requireScreen = (room, ...screens) => { if (!screens.includes(room.screen)
 export function setAvatar(room, id, avatar) {
   requireScreen(room, 'lobby');
   if (room.game) fail('A game is already running.');
+  if (player(room, id).avatarDone) fail('Your character is locked in for this room.');
   const av = cleanAvatar(avatar);
   if (!av.preset) av.preset = player(room, id).avatar.preset; // never drop back to no character
   if (room.players.some((p) => p.id !== id && p.avatar.preset === av.preset)) {

@@ -33,7 +33,6 @@ export default function App() {
   }));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [editAv, setEditAv] = useState(false);
   const scrRef = useRef(null);
 
   useEffect(() => {
@@ -62,7 +61,8 @@ export default function App() {
   const screen = view ? view.screen : page;
   const g = view && view.game;
   // Clear stale errors and scroll to top whenever the step changes.
-  const stepKey = view ? `${view.screen}:${g ? g.tieCount : ''}:${editAv}` : page;
+  const picked = !!(view && view.room && (view.room.players.find((p) => p.id === view.me) || {}).avatarDone);
+  const stepKey = view ? `${view.screen}:${g ? g.tieCount : ''}:${picked}` : page;
   useEffect(() => {
     setError('');
     scrRef.current?.scrollTo?.(0, 0);
@@ -102,7 +102,6 @@ export default function App() {
   // Leaving the room: back to Home.
   const leaveRoom = async () => {
     await act('room:leave');
-    setEditAv(false);
     setPage('home');
     setView(null);
   };
@@ -128,9 +127,9 @@ export default function App() {
   } else if (!ctx.me) {
     body = null;
   } else {
-    const editing = view.screen === 'lobby' && (!ctx.me.avatarDone || editAv);
-    if (editing) body = <Picker ctx={ctx} onDone={() => setEditAv(false)} />;
-    else if (view.screen === 'lobby') body = <Lobby ctx={ctx} onEditAvatar={() => setEditAv(true)} onLeave={leaveRoom} />;
+    const editing = view.screen === 'lobby' && !ctx.me.avatarDone;
+    if (editing) body = <Picker ctx={ctx} onDone={() => {}} />;
+    else if (view.screen === 'lobby') body = <Lobby ctx={ctx} onLeave={leaveRoom} />;
     else if (view.screen === 'reveal') body = <Reveal ctx={ctx} />;
     else if (view.screen === 'describe') body = <Describe ctx={ctx} />;
     else if (view.screen === 'discuss') body = <Discuss ctx={ctx} />;
