@@ -165,7 +165,7 @@ export default function App() {
             </div>
           )}
           {body}
-          {ctx && ctx.g && CHAT_SCREENS.includes(view.screen) && <FloatingChat key={view.room.code} ctx={ctx} screen={view.screen} />}
+          {ctx && ctx.g && CHAT_SCREENS.includes(view.screen) && <FloatingChat key={view.room.code} ctx={ctx} screen={view.screen} yourMove={needsMe || (view.screen === 'reveal' && ctx.g.viewing === ctx.me.id)} />}
         </div>
       </main>
       {ctx && <NudgeAlert nameOf={ctx.nameOf} />}

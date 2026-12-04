@@ -13,8 +13,16 @@ const EMPTY_TEXT = {
 
 /* The game chat, floating over the bottom of the screen. Open by default; closes to a bubble
    that still shows new messages and who is typing. */
-export default function FloatingChat({ ctx, screen }) {
+export default function FloatingChat({ ctx, screen, yourMove = false }) {
   const [open, setOpen] = useState(true);
+  // When it's your move (look at your word, give a clue, vote), fold the chat away so it
+  // can't cover the button you need. Tap the bubble to bring it back.
+  // It opens again afterwards, unless you closed it yourself.
+  const autoClosed = useRef(false);
+  useEffect(() => {
+    if (yourMove) { if (open) autoClosed.current = true; setOpen(false); }
+    else if (autoClosed.current) { autoClosed.current = false; setOpen(true); }
+  }, [yourMove]); // eslint-disable-line react-hooks/exhaustive-deps
   const typingText = useTyping(ctx);
   const count = (ctx.g.chat || []).filter((m) => m.kind !== 'nudge' && m.playerId !== ctx.me.id).length;
   const seen = useRef(count);
@@ -35,10 +43,10 @@ export default function FloatingChat({ ctx, screen }) {
       {createPortal(
         open ? (
           <div className="float-chat-panel" role="dialog" aria-label="Chat">
-            <Chat ctx={ctx} fill typingText={typingText} onClose={() => setOpen(false)} emptyText={EMPTY_TEXT[screen] || EMPTY_TEXT.discuss} />
+            <Chat ctx={ctx} fill typingText={typingText} onClose={() => { autoClosed.current = false; setOpen(false); }} emptyText={EMPTY_TEXT[screen] || EMPTY_TEXT.discuss} />
           </div>
         ) : (
-          <button type="button" className="float-chat-btn btn-secondary" onClick={() => setOpen(true)}
+          <button type="button" className="float-chat-btn btn-secondary" onClick={() => { autoClosed.current = false; setOpen(true); }}
             aria-label={'Open chat' + (unread ? ', ' + unread + ' new' : '') + (typingText ? ', ' + typingText : '')}
             style={{ background: 'var(--teal)' }}>
             <span>💬 Chat</span>
