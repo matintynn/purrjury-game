@@ -44,10 +44,13 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
 
   return (
     <div className="stack fade">
-      <div className="card stack center" style={{ gap: 8 }}>
-        <div className="eyebrow">{view.room.name}</div>
-        <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em' }}>Room code</div>
-        <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: '.12em', lineHeight: 1.1 }}>{view.room.code}</div>
+      <div className="card stack center room-hero" style={{ gap: 10 }}>
+        <div className="room-hero-eyebrow">welcome to</div>
+        <h1 className="room-hero-name">{view.room.name}</h1>
+        <div className="room-hero-label">Room code</div>
+        <div className="room-code-tiles" aria-label={'Room code ' + view.room.code.split('').join(' ')} role="img">
+          {view.room.code.split('').map((ch, i) => <span key={i} aria-hidden="true" className="room-code-tile">{ch}</span>)}
+        </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
           <button onClick={() => copy('link')} className="btn-secondary" style={{ background: 'var(--teal)' }}>{copied === 'link' ? 'Link copied ✓' : 'Copy link'}</button>
           <button onClick={() => copy('code')} className="btn-secondary" style={{ background: 'var(--yellow)' }}>{copied === 'code' ? 'Code copied ✓' : 'Copy code'}</button>

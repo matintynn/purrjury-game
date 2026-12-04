@@ -295,3 +295,30 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .paper-undercover::before { background: repeating-linear-gradient(35deg, rgba(160,40,30,.07) 0 2px, transparent 2px 9px); }
 .word-label { font-size: 26px; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .typing-dots i { animation: none; opacity: 0.7; } }
+
+/* Lobby header: room name and code you can read from across the table */
+.room-hero {
+  position: relative; overflow: hidden; padding: 22px 16px 18px;
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(155, 140, 255, 0.35), transparent 60%),
+    radial-gradient(120% 80% at 100% 0%, rgba(255, 107, 91, 0.3), transparent 60%),
+    var(--card);
+  border: 2px solid rgba(255, 201, 77, 0.45);
+}
+.room-hero-eyebrow { font-family: var(--script); font-size: 22px; color: var(--yellow); line-height: 1; }
+.room-hero-name {
+  margin: 0; font-size: clamp(30px, 9vw, 44px); font-weight: 800; line-height: 1.05; letter-spacing: -0.01em;
+  color: var(--cream); overflow-wrap: anywhere; max-width: 100%;
+  text-shadow: 0 3px 0 var(--card-shadow), 0 0 22px rgba(255, 107, 91, 0.45);
+}
+.room-hero-label { margin-top: 6px; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; }
+.room-code-tiles { display: flex; gap: clamp(4px, 1.6vw, 8px); justify-content: center; flex-wrap: nowrap; margin-bottom: 4px; }
+.room-code-tile {
+  display: grid; place-items: center;
+  width: clamp(34px, 11vw, 52px); height: clamp(44px, 14vw, 62px);
+  font-size: clamp(24px, 8vw, 36px); font-weight: 800; color: var(--ink);
+  background: linear-gradient(180deg, #ffe08a, var(--yellow));
+  border-radius: 12px;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), 0 4px 0 var(--card-shadow);
+}
+.room-code-tile:nth-child(n+4) { background: linear-gradient(180deg, #7fe6d2, var(--teal)); }
