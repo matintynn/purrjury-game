@@ -156,12 +156,18 @@ io.on('connection', (socket) => {
   socket.on('chat:typing', () => {
     const sess = sessions.get(token);
     const room = sess && rooms.get(sess.code);
-    if (!room || !['discuss', 'vote', 'tie'].includes(room.screen)) return;
+    if (!room || !G.CHAT_SCREENS.includes(room.screen)) return;
     for (const p of room.players) {
       if (p.id === sess.playerId) continue;
       const s = sockets.get(p.id);
       if (s) s.emit('chat:typing', { playerId: sess.playerId });
     }
+  });
+  // Nudge: the waited-on player's phone buzzes and shows a banner; everyone sees it in the chat.
+  act('player:nudge', (room, pid, { targetId }) => {
+    const target = G.nudge(room, pid, targetId);
+    const s = sockets.get(target);
+    if (s) s.emit('nudge', { from: pid, screen: room.screen });
   });
   act('vote:open', (room, pid) => G.startVote(room, pid));
   act('vote:tie', (room, pid) => G.startTieVote(room, pid));

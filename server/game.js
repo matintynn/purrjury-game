@@ -327,8 +327,12 @@ export function completeTurn(room, id, clue) {
 export const CHAT_MAX = 140;
 const CHAT_KEEP = 200;
 const lastChat = new Map(); // playerId -> time of last message (simple flood guard)
+export const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie'];
+export const NUDGE_COOLDOWN_MS = 8000;
+const lastNudge = new Map(); // sender id -> time of their last nudge
+
 export function sendChat(room, id, message) {
-  requireScreen(room, 'discuss', 'vote', 'tie');
+  requireScreen(room, ...CHAT_SCREENS);
   player(room, id);
   const g = room.game;
   const text = cleanText(message, CHAT_MAX);
@@ -338,6 +342,22 @@ export function sendChat(room, id, message) {
   if (now - (lastChat.get(id) || 0) < 600) fail('Slow down a little.');
   lastChat.set(id, now);
   g.chat = [...g.chat, { id: now.toString(36) + Math.random().toString(36).slice(2, 6), playerId: id, text }].slice(-CHAT_KEEP);
+}
+
+/* Poke the player everyone is waiting on: whoever is looking at their word, or whose turn it is.
+   Returns the id of the nudged player. The nudge also shows up in the chat. */
+export function nudge(room, id, targetId) {
+  requireScreen(room, 'reveal', 'describe');
+  player(room, id);
+  const g = room.game;
+  const waitingOn = room.screen === 'reveal' ? g.viewing : g.sequence[g.turn];
+  if (!waitingOn || waitingOn !== targetId) fail("You can only nudge the player everyone is waiting on.");
+  if (targetId === id) fail("You can't nudge yourself.");
+  const now = Date.now();
+  if (now - (lastNudge.get(id) || 0) < NUDGE_COOLDOWN_MS) fail('Nudge sent! Give them a few seconds.');
+  lastNudge.set(id, now);
+  g.chat = [...g.chat, { id: now.toString(36) + Math.random().toString(36).slice(2, 6), playerId: id, kind: 'nudge', targetId, text: '' }].slice(-CHAT_KEEP);
+  return targetId;
 }
 
 /* ---------- voting ---------- */

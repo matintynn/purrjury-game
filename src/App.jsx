@@ -14,6 +14,7 @@ import Vote from './screens/Vote.jsx';
 import Tie from './screens/Tie.jsx';
 import Results from './screens/Results.jsx';
 import Offline from './components/Offline.jsx';
+import { NudgeAlert } from './components/Nudge.jsx';
 
 export const ACCENT = '#ff6b5b';
 
@@ -162,6 +163,7 @@ export default function App() {
           {body}
         </div>
       </main>
+      {ctx && <NudgeAlert nameOf={ctx.nameOf} />}
     </div>
   );
 }

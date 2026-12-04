@@ -6,8 +6,8 @@ const TYPING_SHOW_MS = 3000;  // how long "Bo is typing…" stays after the last
 const TYPING_SEND_MS = 1500;  // send at most one typing ping this often
 
 /* Discussion chat, so players who aren't in the room can join the debate. */
-export default function Chat({ ctx, prominent = false }) {
-  const { g, me, nameOf, avatarOf } = ctx;
+export default function Chat({ ctx, prominent = false, emptyText = 'No messages yet. Who sounded off?' }) {
+  const { g, me, nameOf, avatarOf, labelOf } = ctx;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState('');
@@ -78,12 +78,15 @@ export default function Chat({ ctx, prominent = false }) {
     <div className={'card stack' + (prominent ? ' chat-prominent' : '')} style={{ gap: 10, padding: '14px 12px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
         <div style={{ fontWeight: 800, fontSize: prominent ? 21 : 15 }}>💬 Chat</div>
-        <div className="caption">{messages.length ? messages.length + ' message' + (messages.length === 1 ? '' : 's') : 'for everyone, near or far'}</div>
+        <div className="caption">{(() => { const n = messages.filter((m) => m.kind !== 'nudge').length; return n ? n + ' message' + (n === 1 ? '' : 's') : 'for everyone, near or far'; })()}</div>
       </div>
       <div ref={listRef} className="stack" aria-live="polite"
         style={{ gap: 8, maxHeight: prominent ? 'min(52vh, 420px)' : 260, minHeight: prominent ? 140 : 0, overflowY: 'auto', padding: '2px 2px 4px' }}>
-        {messages.length === 0 && <div className="muted" style={{ fontSize: 13 }}>No messages yet. Who sounded off?</div>}
+        {messages.length === 0 && <div className="muted" style={{ fontSize: 13 }}>{emptyText}</div>}
         {messages.map((m) => {
+          if (m.kind === 'nudge') {
+            return <div key={m.id} className="nudge-line">👋 {labelOf(m.playerId)} nudged {m.targetId === me.id ? 'you' : nameOf(m.targetId)}</div>;
+          }
           const mine = m.playerId === me.id;
           return (
             <div key={m.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexDirection: mine ? 'row-reverse' : 'row' }}>

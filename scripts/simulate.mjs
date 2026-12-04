@@ -16,12 +16,15 @@ await new Promise((res) => server.stdout.on('data', (d) => d.toString().includes
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let passed = 0;
 let chatTested = false;
+let nudgeTested = false;
 const ok = (msg) => { passed += 1; console.log('  ✓', msg); };
 
 function client(label, token = label + Math.random()) {
   const s = io(URL, { auth: { token }, forceNew: true });
   const c = { label, token, s, state: undefined, seen: [] };
   s.on('state', (st) => { c.state = st; c.seen.push(st); });
+  c.nudges = [];
+  s.on('nudge', (n) => c.nudges.push(n));
   c.send = (ev, p = {}) => new Promise((r) => s.emit(ev, p, r));
   c.until = async (fn, ms = 2000) => {
     const t0 = Date.now();
@@ -56,6 +59,21 @@ async function playToVote(players, start = true) {
   const blocked = await players[1].send('word:show');
   assert.match(blocked.error, /looking at their word/);
   ok('only one phone can show its word at a time');
+  if (!nudgeTested) {
+    const [viewer, p1, p2] = players;
+    await p1.until((s) => s.game.viewing === viewer.state.me);
+    assert.ok((await p1.send('chat:send', { text: 'hurry up!' })).ok);
+    assert.ok((await p1.send('player:nudge', { targetId: viewer.state.me })).ok);
+    await wait(50);
+    assert.equal(viewer.nudges.length, 1);
+    assert.equal(viewer.nudges[0].from, p1.state.me);
+    assert.equal(viewer.nudges[0].screen, 'reveal');
+    assert.match((await p1.send('player:nudge', { targetId: viewer.state.me })).error, /few seconds/);
+    assert.match((await p2.send('player:nudge', { targetId: p1.state.me })).error, /waiting on/);
+    assert.match((await viewer.send('player:nudge', { targetId: viewer.state.me })).error, /yourself/);
+    await viewer.until((s) => s.game.chat.some((m) => m.kind === 'nudge' && m.targetId === viewer.state.me));
+    ok('reveal: chat open; nudging the player who is looking buzzes only them and shows in chat');
+  }
   for (const p of players) {
     if (p !== players[0]) assert.ok((await p.send('word:show')).ok, 'show');
     await p.until((s) => s.game.myWord);
@@ -70,6 +88,17 @@ async function playToVote(players, start = true) {
       const speaker = players.find((p) => p.state.me === seq[i]);
       const other = players.find((p) => p !== speaker);
       assert.match((await other.send('turn:done', { clue: 'sneaky' })).error, /not your turn/);
+      if (round === 1 && i === 0 && !nudgeTested) {
+        nudgeTested = true;
+        const nudger = players.find((p) => p !== speaker && p !== players[1]) || other;
+        const before = speaker.nudges.length;
+        assert.ok((await nudger.send('player:nudge', { targetId: speaker.state.me })).ok);
+        await wait(50);
+        assert.equal(speaker.nudges.length, before + 1);
+        assert.equal(speaker.nudges[before].screen, 'describe');
+        assert.ok((await nudger.send('chat:send', { text: 'your go!' })).ok);
+        ok('describe: chat open; the current speaker can be nudged');
+      }
       if (round === 1 && i === 0) {
         assert.match((await speaker.send('turn:done', { clue: '   ' })).error, /Type a short clue/);
         const word = speaker.state.game.myWord;
@@ -88,9 +117,11 @@ async function playToVote(players, start = true) {
   if (!chatTested) {
     chatTested = true;
     const [p0, p1] = players;
+    const before = p0.state.game.chat.length;
+    await wait(650); // p0 may have chatted during the clue round (flood guard)
     assert.ok((await p0.send('chat:send', { text: 'who said late night??' })).ok);
-    await Promise.all(players.map((p) => p.until((s) => s.game.chat.length === 1)));
-    assert.equal(p1.state.game.chat[0].text, 'who said late night??');
+    await Promise.all(players.map((p) => p.until((s) => s.game.chat.length === before + 1)));
+    assert.equal(p1.state.game.chat[before].text, 'who said late night??');
     assert.match((await p0.send('chat:send', { text: 'again' })).error, /Slow down/);
     assert.match((await p1.send('chat:send', { text: 'mine is ' + p1.state.game.myWord })).error, /contains your word/);
     assert.match((await p1.send('chat:send', { text: '  ' })).error, /Type a message/);

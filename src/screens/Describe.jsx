@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import RoundTransition from '../components/RoundTransition.jsx';
 import { ClueLine } from '../components/Clues.jsx';
+import Chat from '../components/Chat.jsx';
+import { NudgeButton } from '../components/Nudge.jsx';
 
 export default function Describe({ ctx }) {
   const { g, me, accent, act, error, busy, nameOf, avatarOf, cluesOf, labelOf } = ctx;
@@ -40,6 +42,7 @@ export default function Describe({ ctx }) {
             {isMyTurn ? "It's your turn! Type a short clue for your word." : 'Waiting for ' + nameOf(speaker) + ' to describe.'}
           </div>
         </div>
+        {!isMyTurn && speaker && <NudgeButton targetId={speaker} name={nameOf(speaker)} />}
       </div>
 
       <div className="card stack" style={{ gap: 8 }}>
@@ -74,6 +77,8 @@ export default function Describe({ ctx }) {
         <button onClick={() => setPeek(!peek)} className="btn-secondary" style={{ alignSelf: 'center' }}>{peek ? 'Hide my word' : 'Peek at my word'}</button>
         {peek && <div className="paper"><div className="hand" style={{ fontSize: 36, fontWeight: 700 }}>{g.myWord}</div></div>}
       </div>
+
+      <Chat ctx={ctx} emptyText="No messages yet. Don't give your word away!" />
     </div>
   );
 }
