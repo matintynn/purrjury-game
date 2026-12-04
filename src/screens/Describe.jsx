@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import RoundTransition from '../components/RoundTransition.jsx';
-import { ClueLine } from '../components/Clues.jsx';
+import ClueReactions from '../components/ClueReactions.jsx';
 import { NudgeButton } from '../components/Nudge.jsx';
 
 export default function Describe({ ctx }) {
@@ -54,7 +54,7 @@ export default function Describe({ ctx }) {
               <Avatar config={avatarOf(id)} size={30} label={nameOf(id) + "'s avatar"} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="ellipsis" style={{ fontWeight: 800, fontSize: 15 }}>{labelOf(id)}</div>
-                <ClueLine clues={cluesOf(id)} style={{ opacity: 0.85, marginTop: 2 }} />
+                <ClueReactions ctx={ctx} playerId={id} dark={now} />
               </div>
               <div style={{ fontWeight: 700, fontSize: 12, flex: 'none' }}>{g.done[id] ? 'Done ✓' : now ? 'Speaking' : 'Waiting'}</div>
             </div>

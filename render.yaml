@@ -1,4 +1,5 @@
-# Render Blueprint: one free web service that serves the game screens and the real-time server.
+# Render Blueprint: one free web service that serves the game screens and the real-time server,
+# plus a free Key Value store (Redis-compatible) that keeps rooms through restarts and redeploys.
 # Render dashboard → New → Blueprint → pick this repo.
 services:
   - type: web
@@ -11,3 +12,14 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: purrjury-rooms
+          property: connectionString
+
+  - type: keyvalue
+    name: purrjury-rooms
+    plan: free
+    ipAllowList: [] # only the game server can reach it
+    maxmemoryPolicy: noeviction

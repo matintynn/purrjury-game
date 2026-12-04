@@ -464,3 +464,138 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
   body:has(.float-chat-panel) .page { margin-left: max(24px, calc((100vw - 760px - 384px) / 2)); margin-right: auto; }
   .float-chat-spacer.open { height: 24px; }
 }
+
+/* Top bar: sound toggle */
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+.sound-toggle {
+  width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; font-size: 20px;
+  background: var(--card); box-shadow: 0 3px 0 var(--card-shadow); display: grid; place-items: center;
+}
+.sound-toggle:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--card-shadow); }
+
+/* Lobby: game settings */
+.settings-label { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.pack-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.pack-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; cursor: pointer;
+  padding: 10px 12px; border-radius: 14px; border: 2px solid transparent; background: var(--chip-idle); color: var(--cream); font: inherit;
+  min-height: 44px; transition: transform .1s ease, border-color .1s ease;
+}
+.pack-card.on { border-color: var(--teal); background: #173a3a; }
+@media (hover: hover) { .pack-card:hover { transform: translateY(-2px); } }
+.pack-emoji { font-size: 22px; }
+.pack-name { font-weight: 800; font-size: 15px; }
+.pack-desc { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.pack-count { font-size: 11px; font-weight: 800; color: var(--faint); margin-top: 2px; }
+.pack-card.on .pack-count { color: var(--teal); }
+.pack-summary { display: flex; flex-wrap: wrap; gap: 6px; }
+.pair-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
+.pair-form input { min-width: 0; }
+@media (max-width: 420px) { .pair-form { grid-template-columns: 1fr 1fr; } .pair-form button { grid-column: 1 / -1; } }
+.pair-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+.pair-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--chip-idle); border-radius: 12px; padding: 6px 6px 6px 12px; font-size: 14px; }
+.pair-remove { flex: none; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--card); color: var(--muted); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--cream); text-transform: none; letter-spacing: 0; }
+.switch input { width: 22px; height: 22px; accent-color: var(--teal); flex: none; margin: 0; }
+.switch-row { align-items: flex-start; background: var(--chip-idle); border-radius: 14px; padding: 10px 12px; }
+
+/* Night awards */
+.recap-card { border: 2px solid rgba(255, 201, 77, 0.5); }
+.award-row { display: flex; align-items: center; gap: 10px; background: var(--chip-idle); border-radius: 14px; padding: 10px 12px; }
+.award-emoji { font-size: 28px; flex: none; }
+.award-winner { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; max-width: 45%; text-align: right; }
+.award-avatars { display: inline-flex; }
+.award-avatars > * + * { margin-left: -8px; }
+.award-name { font-weight: 800; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* Clue bubbles + reactions */
+.clue-bubbles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.clue-bubble-wrap { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.clue-bubble {
+  font: inherit; font-size: 13px; font-weight: 700; line-height: 1.3; text-align: left; overflow-wrap: anywhere;
+  padding: 6px 12px; min-height: 44px; border-radius: 16px; border: 0; cursor: pointer;
+  background: rgba(255, 255, 255, 0.1); color: inherit;
+}
+.clue-bubbles.dark .clue-bubble { background: rgba(0, 0, 0, 0.12); }
+.clue-bubble:disabled { cursor: default; opacity: 0.9; }
+@media (hover: hover) { .clue-bubble:not(:disabled):hover { background: rgba(255, 255, 255, 0.18); } }
+.clue-counts { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.clue-count { font-size: 12px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.25); color: var(--cream); }
+.clue-count.mine { background: var(--teal); color: var(--ink); }
+.clue-picker {
+  position: absolute; z-index: 20; bottom: calc(100% + 6px); left: 0; display: flex; gap: 2px; padding: 4px;
+  background: var(--cream); border-radius: 999px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); animation: pickerIn 0.18s ease-out;
+}
+.clue-picker button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; font-size: 22px; cursor: pointer; }
+.clue-picker button.picked { background: #ffe3a3; }
+@media (hover: hover) { .clue-picker button:hover { background: #f0e6cc; } }
+@keyframes pickerIn { from { opacity: 0; transform: translateY(6px) scale(0.9); } to { opacity: 1; transform: none; } }
+
+/* Sus meter */
+.sus-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.sus-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 8px; border-radius: 16px;
+  border: 2px solid transparent; background: var(--chip-idle); color: var(--cream); font: inherit; cursor: pointer; min-height: 44px;
+  transition: transform .1s ease, border-color .15s ease;
+}
+.sus-tile:disabled { cursor: default; }
+.sus-tile.mine { border-color: var(--yellow); background: #2e2740; }
+.sus-tile.hot .sus-bar i { background: linear-gradient(90deg, var(--yellow), var(--accent)); }
+@media (hover: hover) { .sus-tile:not(:disabled):hover { transform: translateY(-2px); } }
+.sus-tile:not(:disabled):active { transform: scale(0.96); }
+.sus-av { position: relative; display: inline-flex; }
+.sus-badge { position: absolute; right: -8px; top: -6px; font-size: 18px; animation: pickerIn .2s ease-out; }
+.sus-name { font-size: 13px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sus-bar { width: 100%; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.sus-bar i { display: block; height: 100%; border-radius: 999px; background: var(--yellow); transition: width 0.4s cubic-bezier(0.2, 1.2, 0.4, 1); }
+.sus-count { font-size: 11px; font-weight: 800; color: var(--muted); }
+.sus-tile.hot .sus-count { color: var(--accent); }
+
+/* Vote reveal overlay */
+.reveal-overlay {
+  position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; padding: 20px;
+  background: radial-gradient(circle at 50% 40%, #3b3170, #14102a 70%);
+  animation: fadeIn 0.3s ease-out;
+}
+.reveal-box { width: min(520px, 100%); display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+.reveal-eyebrow { font-family: var(--script); font-size: 34px; color: var(--yellow); }
+.reveal-tally { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.reveal-target { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0.55; transition: opacity .2s ease, transform .2s ease; }
+.reveal-target.has { opacity: 1; transform: scale(1.06); }
+.reveal-target-name { font-weight: 800; font-size: 13px; }
+.reveal-target-count {
+  position: absolute; top: -8px; right: -10px; min-width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center;
+  background: var(--accent); color: #fff; font-weight: 800; border: 3px solid #0e0b1c; animation: pickerIn .25s ease-out;
+}
+.reveal-ballots { display: flex; flex-direction: column; gap: 6px; width: 100%; max-height: 40vh; overflow: hidden; }
+.reveal-ballot {
+  display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 700;
+  background: var(--card); border-radius: 999px; padding: 6px 14px; animation: flipIn 0.35s ease-out;
+}
+@keyframes flipIn { from { opacity: 0; transform: rotateX(80deg) translateY(-8px); } to { opacity: 1; transform: none; } }
+.reveal-drum-emoji { font-size: 96px; animation: drum 0.12s ease-in-out infinite alternate; }
+@keyframes drum { from { transform: rotate(-8deg) scale(1); } to { transform: rotate(8deg) scale(1.08); } }
+.reveal-pick { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.reveal-pick-av { border-radius: 50%; box-shadow: 0 0 0 6px var(--yellow), 0 0 60px rgba(255, 201, 77, 0.6); animation: pickZoom 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes pickZoom { from { transform: scale(0.3) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.reveal-pick-name { font-size: 40px; font-weight: 800; }
+.reveal-verdict { font-size: clamp(30px, 9vw, 44px); font-weight: 800; animation: pickZoom 0.45s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.reveal-verdict.caught { color: var(--teal); }
+.reveal-verdict.innocent { color: var(--accent); }
+.reveal-skip { margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-overlay, .reveal-ballot, .reveal-drum-emoji, .reveal-pick-av, .reveal-verdict, .reveal-target-count { animation: none; }
+}
+
+/* Last chance */
+.lastchance-card { border: 2px solid var(--yellow); background: radial-gradient(90% 60% at 50% 0%, rgba(255, 201, 77, 0.22), transparent 70%), var(--card); }
+.lastchance-av { position: relative; width: 120px; height: 120px; display: grid; place-items: center; }
+.lastchance-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+.lastchance-ring circle { fill: none; stroke-width: 8; }
+.lastchance-ring .track { stroke: rgba(255, 255, 255, 0.1); }
+.lastchance-ring .left { stroke-dasharray: 339.3; stroke-linecap: round; transition: stroke-dashoffset 0.2s linear, stroke 0.3s; }
+.lastchance-secs { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.guess-result { margin-top: 10px; display: inline-block; font-size: 15px; font-weight: 800; padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.75); color: var(--ink); }
+.guess-result.hit { background: var(--ink); color: var(--yellow); }
+@media (prefers-reduced-motion: reduce) { .clue-picker, .sus-badge, .sus-bar i { animation: none; transition: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

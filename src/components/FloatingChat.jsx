@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Chat, { useTyping } from './Chat.jsx';
+import { play } from '../sound.js';
 
 const EMPTY_TEXT = {
   reveal: 'No messages yet. Waiting on someone? Give them a nudge.',
@@ -8,6 +9,7 @@ const EMPTY_TEXT = {
   discuss: 'No messages yet. Who sounded off?',
   vote: 'No messages yet. Who are you voting for?',
   tie: "It's a tie! Make your case.",
+  lastchance: "Shh! Don't give the word away. React with emojis instead 🤐",
   results: 'No messages yet. GG? Rematch?',
 };
 
@@ -28,6 +30,8 @@ export default function FloatingChat({ ctx, screen, yourMove = false }) {
   const seen = useRef(count);
   if (open || count < seen.current) seen.current = count; // new game resets the chat
   const unread = Math.max(0, count - seen.current);
+  const heard = useRef(count);
+  useEffect(() => { if (count > heard.current) play('message'); heard.current = count; }, [count]);
 
   useEffect(() => {
     if (!open) return undefined;

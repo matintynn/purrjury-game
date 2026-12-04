@@ -3,15 +3,30 @@
 import { spawn } from 'node:child_process';
 import { io } from 'socket.io-client';
 import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs';
+import { startFakeRedis } from './fake-redis.mjs';
 import { WORD_BANK } from '../server/wordBank.js';
-import { resolveVotes, createRoom, startGame, joinRoom, revealTurn, showWord, hideWord } from '../server/game.js';
+import {
+  resolveVotes, createRoom, startGame, joinRoom, revealTurn, showWord, hideWord, wordPool, guessMatches, updateSettings, nightAwards,
+} from '../server/game.js';
 
 const PORT = 3999;
 const URL = `http://localhost:${PORT}`;
-const server = spawn(process.execPath, ['server/index.js'], {
-  env: { ...process.env, PORT: String(PORT), PURRJURY_ROOM_IDLE_MS: '1500' }, stdio: ['ignore', 'pipe', 'inherit'],
-});
-await new Promise((res) => server.stdout.on('data', (d) => d.toString().includes('PURRJURY server') && res()));
+/* Starts a game server on its own port. extra: env overrides (storage settings). */
+async function startServer(port, extra = {}) {
+  const proc = spawn(process.execPath, ['server/index.js'], {
+    env: { ...process.env, PORT: String(port), PURRJURY_ROOM_IDLE_MS: '1500', PURRJURY_GUESS_MS: '1200', PURRJURY_REVEAL_GRACE_MS: '0', REDIS_URL: '', PURRJURY_STORE_FILE: '', ...extra },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  let out = '';
+  await new Promise((res) => proc.stdout.on('data', (d) => { out += d; if (out.includes('PURRJURY server')) res(); }));
+  proc.output = () => out;
+  return proc;
+}
+const stopServer = (proc) => new Promise((res) => { proc.once('exit', res); proc.kill('SIGTERM'); });
+const server = await startServer(PORT);
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let passed = 0;
@@ -19,8 +34,8 @@ let chatTested = false;
 let nudgeTested = false;
 const ok = (msg) => { passed += 1; console.log('  ✓', msg); };
 
-function client(label, token = label + Math.random()) {
-  const s = io(URL, { auth: { token }, forceNew: true });
+function client(label, token = label + Math.random(), url = URL) {
+  const s = io(url, { auth: { token }, forceNew: true });
   const c = { label, token, s, state: undefined, seen: [] };
   s.on('state', (st) => { c.state = st; c.seen.push(st); });
   c.nudges = [];
@@ -143,6 +158,20 @@ async function playToVote(players, start = true) {
   ok('host opens voting');
 }
 
+/* After the last vote: if an Undercover was caught they get a last-chance guess.
+   guess: a word to type, or null to let the timer run out. Returns the results. */
+async function finish(players, guess = null) {
+  await Promise.all(players.map((p) => p.until((s) => s.screen === 'results' || s.screen === 'lastchance')));
+  const host = players[0];
+  if (host.state.screen === 'lastchance') {
+    const caught = players.find((p) => p.state.me === host.state.game.verdict.eliminatedId);
+    assert.ok(host.state.game.verdict.caught);
+    if (guess !== null) assert.ok((await caught.send('guess:submit', { text: guess })).ok);
+  }
+  await Promise.all(players.map((p) => p.until((s) => s.screen === 'results', 4000)));
+  return host.state.game.results;
+}
+
 try {
   console.log('Lobby rules');
   const a = client('A'); const b = client('B'); const c = client('C'); const d = client('D'); const e = client('E');
@@ -227,13 +256,22 @@ try {
   await a.send('vote:lock', { targetId: id(b) });
   await b.send('vote:lock', { targetId: id(c) });
   await c.send('vote:lock', { targetId: id(b) });
-  await Promise.all(players.map((p) => p.until((s) => s.screen === 'results')));
-  const r = a.state.game.results;
+  // if Bo was the Undercover, Bo gets a last chance and guesses the majority word (a's or c's word)
+  await Promise.all(players.map((p) => p.until((s) => s.screen === 'results' || s.screen === 'lastchance')));
+  const lastChance = a.state.screen === 'lastchance';
+  if (lastChance) {
+    assert.equal(b.state.game.verdict.eliminatedId, id(b));
+    assert.equal(b.state.game.results, null);
+    assert.match((await a.send('guess:submit', { text: 'x' })).error, /Only the caught Undercover/);
+    ok('Undercover caught → last-chance screen; only they can guess, no words shown yet');
+  }
+  const r = await finish(players, lastChance ? a.state.game.myWord.toUpperCase() + '!' : null);
   {
-    const uc = r.undercoverId;
+    const uc = r.undercoverIds[0];
     const expect = {};
     if (r.outcome === 'majority') players.forEach((p) => { if (id(p) !== uc) expect[id(p)] = 1; });
     else expect[uc] = 3;
+    if (lastChance) { assert.equal(r.guess.correct, true); expect[uc] = (expect[uc] || 0) + 2; }
     // Hidden clue timer: speeds sorted fastest first, the quickest player(s) get +1.
     assert.equal(r.speeds.length, players.length);
     for (let i = 1; i < r.speeds.length; i++) assert.ok(r.speeds[i - 1].avgMs <= r.speeds[i].avgMs);
@@ -242,10 +280,10 @@ try {
     r.quickest.forEach((q) => { expect[q] = (expect[q] || 0) + 1; });
     assert.deepEqual(r.awarded, expect);
     for (const p of players) assert.equal(a.state.scores[id(p)] || 0, expect[id(p)] || 0);
-    ok('scores: catch the Undercover +1 each, Undercover escapes +3, quickest clues +1 (timed on the server)');
+    ok('scores: catch +1 each, Undercover escapes +3, last-chance guess +2, quickest clues +1');
   }
   assert.equal(r.eliminatedId, id(b));
-  assert.equal(r.outcome, r.undercoverId === id(b) ? 'majority' : 'undercover');
+  assert.equal(r.outcome, r.undercoverIds.includes(id(b)) ? 'majority' : 'undercover');
   ok('tie-breaker resolves → results (' + r.outcome + ' wins, ' + r.category + ')');
   players.forEach(assertPrivate);
   ok('no player ever received the other word or the undercover id before results');
@@ -260,10 +298,10 @@ try {
   await a.send('vote:lock', { targetId: id(b) });
   await b.send('vote:lock', { targetId: id(a) });
   await c.send('vote:lock', { targetId: id(b) });
-  await a.until((s) => s.screen === 'results');
-  assert.notEqual(a.state.game.results.majority, firstPair);
+  const r2 = await finish(players, null); // a caught Undercover lets the clock run out this time
+  assert.notEqual(r2.majority, firstPair);
+  if (r2.guess) { assert.equal(r2.guess.correct, false); ok('last chance: when time runs out there is no steal'); }
   {
-    const r2 = a.state.game.results;
     const total = Object.values(a.state.scores).reduce((x, y) => x + y, 0);
     const sum1 = Object.values(r.awarded).reduce((x, y) => x + y, 0) + Object.values(r2.awarded).reduce((x, y) => x + y, 0);
     assert.equal(total, sum1);
@@ -362,7 +400,7 @@ try {
       last.s.disconnect();
       await rest[0].until((s) => s.room.players.find((p) => p.id === last.state.me).connected === false);
       assert.ok((await rest[0].send('player:remove', { playerId: last.state.me })).ok);
-      await rest[0].until((s) => s.screen === 'results' || s.screen === 'tie' || (s.screen === 'vote' && s.game.votedIds.length < 3));
+      await rest[0].until((s) => s.screen === 'results' || s.screen === 'lastchance' || s.screen === 'tie' || (s.screen === 'vote' && s.game.votedIds.length < 3));
       ok('removing the last missing voter lets the vote finish (screen: ' + rest[0].state.screen + ')');
     }
     rest.forEach((p) => p.s.disconnect());
@@ -413,8 +451,10 @@ try {
   await playToVote(crowd);
   const target = crowd[1].state.me;
   for (const p of crowd) assert.ok((await p.send('vote:lock', { targetId: p === crowd[1] ? crowd[0].state.me : target })).ok);
-  await Promise.all(crowd.map((p) => p.until((s) => s.screen === 'results')));
-  assert.equal(crowd[0].state.game.results.eliminatedId, target);
+  const r10 = await finish(crowd, 'nope');
+  assert.equal(r10.eliminatedId, target);
+  assert.equal(r10.undercoverIds.length, 2);
+  ok('7+ players: two Undercovers, both with the undercover word');
   crowd.forEach(assertPrivate);
   const undercovers = new Set(crowd.map((p) => p.seen.find((st) => st && st.game && st.game.myWord)?.game.myWord));
   assert.equal(undercovers.size, 2);
@@ -426,16 +466,19 @@ try {
     const room = createRoom({ code: 'TST000', name: 'H', playerId: 'h' });
     room.players.push({ id: 'x', name: 'X', avatar: {}, ready: true }, { id: 'y', name: 'Y', avatar: {}, ready: true });
     room.players[0].ready = true;
+    const pool = wordPool(room.settings);
     const seen = [];
-    for (let i = 0; i < WORD_BANK.length; i++) { startGame(room, 'h'); seen.push(room.game.majority); room.screen = 'results'; }
-    assert.equal(new Set(seen).size, WORD_BANK.length);
+    for (let i = 0; i < pool.length; i++) { startGame(room, 'h'); seen.push(room.game.majority); room.screen = 'results'; }
+    assert.equal(new Set(seen).size, pool.length);
     startGame(room, 'h');
     assert.notEqual(room.game.majority, seen[seen.length - 1]);
-    ok('no word pair repeats until all ' + WORD_BANK.length + ' are played, then it starts over');
+    ok('no word pair repeats until all ' + pool.length + ' in the chosen packs are played, then it starts over');
+    assert.equal(new Set(WORD_BANK.map((w) => w.id)).size, WORD_BANK.length);
+    ok('every pair in the bank (' + WORD_BANK.length + ') has its own id');
   }
 
   console.log('Vote resolution unit');
-  const res = resolveVotes({ candidates: null, tieCount: 0, undercoverId: 'x' }, { x: 'y', y: 'x', z: 'x' }, [{ id: 'x' }, { id: 'y' }, { id: 'z' }]);
+  const res = resolveVotes({ candidates: null, tieCount: 0, undercoverIds: ['x'] }, { x: 'y', y: 'x', z: 'x' }, [{ id: 'x' }, { id: 'y' }, { id: 'z' }]);
   assert.equal(res.screen, 'results'); assert.equal(res.game.outcome, 'majority');
   ok('majority catches the undercover');
 
@@ -455,6 +498,181 @@ try {
     assert.throws(() => showWord(room, 'p3'), /Wait for your turn/);
   }
   ok("an offline player's reveal turn is skipped and comes back when they return");
+
+  console.log('Room settings and word packs');
+  {
+    const ps = await readyRoom(['S1', 'S2', 'S3']);
+    const [h, x] = ps;
+    assert.deepEqual(h.state.room.settings.packs, ['classic', 'genz', 'food']);
+    assert.match((await x.send('settings:update', { patch: { packs: ['kids'] } })).error, /Room Master/);
+    assert.ok((await h.send('settings:update', { patch: { packs: ['kids', 'nope'], twoUndercovers: false } })).ok);
+    await h.until((s) => s.room.settings.packs.length === 1);
+    assert.deepEqual(h.state.room.settings.packs, ['kids']);
+    assert.equal(h.state.room.settings.twoUndercovers, false);
+    ok('only the Room Master changes settings; unknown packs are ignored');
+    assert.match((await h.send('pair:add', { pair: { majority: 'Taco', undercover: '' } })).error, /both words/);
+    assert.match((await h.send('pair:add', { pair: { majority: 'Taco', undercover: 'taco!' } })).error, /different/);
+    assert.ok((await h.send('pair:add', { pair: { majority: '  Grandma  ', undercover: 'Grandpa' } })).ok);
+    assert.match((await h.send('pair:add', { pair: { majority: 'grandma', undercover: 'GRANDPA' } })).error, /already added/);
+    await h.until((s) => s.room.settings.customPairs.length === 1);
+    assert.deepEqual(h.state.room.settings.customPairs[0], { majority: 'Grandma', undercover: 'Grandpa' });
+    await x.until((s) => s.room.customCount === 1);
+    assert.equal(x.state.room.settings.customPairs.length, 0);
+    assert.ok(!JSON.stringify(x.state).includes('Grandpa'));
+    ok('only the Room Master sees the custom words; players see how many there are');
+    ok('custom pairs: both words needed, must differ, no duplicates, trimmed');
+    assert.ok((await h.send('settings:update', { patch: { packs: [] } })).ok);
+    assert.ok((await h.send('settings:update', { patch: { useCustom: false } })).ok);
+    assert.match((await h.send('game:start')).error, /at least one word pack/);
+    assert.ok((await h.send('settings:update', { patch: { useCustom: true } })).ok);
+    ok('starting with no packs and no custom pairs is refused');
+
+    // only custom pairs on: the game uses the custom pair
+    assert.ok((await h.send('game:start')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
+    await revealAll(ps);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'describe')));
+    assert.ok(['Grandma', 'Grandpa'].includes(h.state.game.myWord));
+    assert.equal(h.state.game.undercoverCount, 1);
+    ok('custom-only room deals the custom pair');
+    assert.match((await h.send('settings:update', { patch: { packs: ['food'] } })).error, /between games/);
+    ok('settings are locked while a game is running');
+
+    // reactions on clues
+    const turnOf = () => ps.find((p) => p.state.me === h.state.game.sequence[h.state.game.turn]);
+    const first = turnOf();
+    assert.ok((await first.send('turn:done', { clue: 'knits sweaters' })).ok);
+    const fan = ps.find((p) => p !== first);
+    await fan.until((s) => s.game.clues.length === 1);
+    assert.match((await first.send('clue:react', { index: 0, emoji: '😂' })).error, /own clue/);
+    assert.match((await fan.send('clue:react', { index: 0, emoji: '💩' })).error, /Pick one/);
+    assert.ok((await fan.send('clue:react', { index: 0, emoji: '😂' })).ok);
+    await h.until((s) => (s.game.reactions[0] || {})['😂']?.length === 1);
+    assert.ok((await fan.send('clue:react', { index: 0, emoji: '😂' })).ok);
+    await h.until((s) => !(s.game.reactions[0] || {})['😂']);
+    assert.ok((await fan.send('clue:react', { index: 0, emoji: '😂' })).ok);
+    ok('reactions on clues: everyone sees them, tap again to take back, not on your own clue');
+
+    // finish the clue rounds, then the sus meter
+    for (let i = 0; i < 5; i++) { const t = turnOf(); assert.ok((await t.send('turn:done', { clue: 'clue ' + i })).ok); await wait(20); }
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'discuss')));
+    const [p1, p2, p3] = ps;
+    assert.match((await p1.send('sus:set', { targetId: p1.state.me })).error, /yourself/);
+    assert.ok((await p1.send('sus:set', { targetId: p2.state.me })).ok);
+    assert.ok((await p3.send('sus:set', { targetId: p2.state.me })).ok);
+    await p2.until((s) => s.game.susCounts[p1.state.me] === undefined && s.game.susCounts[p2.state.me] === 2);
+    assert.equal(p2.state.game.mySus, null);
+    assert.equal(p1.state.game.mySus, p2.state.me);
+    assert.ok(!JSON.stringify(p2.state.game).includes('"sus":'), 'who suspects whom stays private');
+    assert.ok((await p1.send('sus:set', { targetId: p2.state.me })).ok); // tap again: take it back
+    await p2.until((s) => s.game.susCounts[p2.state.me] === 1);
+    ok('sus meter: live counts for everyone, your own pick private, tap again to take back');
+    assert.ok((await h.send('vote:open')).ok);
+    await h.until((s) => s.screen === 'vote');
+    assert.match((await p1.send('sus:set', { targetId: p3.state.me })).error, /step is over/);
+    ok('sus meter closes when voting opens');
+    // everyone votes for the player with the 😂 clue
+    for (const p of ps) assert.ok((await p.send('vote:lock', { targetId: p === first ? fan.state.me : first.state.me })).ok);
+    const rr = await finish(ps, 'nope');
+    if (rr.guess) assert.equal(rr.guess.correct, false);
+    await h.until((s) => s.awards.length > 0);
+    const clown = h.state.awards.find((a) => a.id === 'clown');
+    assert.ok(clown && clown.playerIds.includes(first.state.me));
+    assert.ok(h.state.awards.find((a) => a.id === 'speed'));
+    ok('end-of-night awards come from the night\'s stats (Class Clown, Speed Demon, …)');
+    assert.ok((await h.send('settings:update', { patch: { packs: ['food'] } })).ok);
+    ok('settings can change again on the results screen');
+    ps.forEach((p) => p.s.disconnect());
+  }
+
+  console.log('Rules units');
+  {
+    assert.ok(guessMatches('pizza', 'Pizza'));
+    assert.ok(guessMatches('PIZZAS!', 'Pizza'));
+    assert.ok(guessMatches('swiming pool', 'Swimming Pool'));
+    assert.ok(guessMatches('açai bowl', 'Açaí bowl'));
+    assert.ok(!guessMatches('burger', 'Pizza'));
+    assert.ok(!guessMatches('', 'Pizza'));
+    assert.ok(!guessMatches('ta', 'Tea'));
+    ok('last-chance guesses forgive case, accents, spaces, plurals and one typo');
+    const seven = createRoom({ code: 'TST222', name: 'A', playerId: 'a' });
+    for (const n of 'bcdefg') joinRoom(seven, { code: 'TST222', name: n.toUpperCase(), playerId: n });
+    seven.players.forEach((p) => { p.ready = true; });
+    startGame(seven, 'a');
+    assert.equal(seven.game.undercoverIds.length, 2);
+    seven.screen = 'results';
+    updateSettings(seven, 'a', { twoUndercovers: false });
+    startGame(seven, 'a');
+    assert.equal(seven.game.undercoverIds.length, 1);
+    const six = createRoom({ code: 'TST333', name: 'A', playerId: 'a' });
+    for (const n of 'bcdef') joinRoom(six, { code: 'TST333', name: n.toUpperCase(), playerId: n });
+    six.players.forEach((p) => { p.ready = true; });
+    startGame(six, 'a');
+    assert.equal(six.game.undercoverIds.length, 1);
+    ok('two Undercovers from 7 players (setting on), one below 7 or with the setting off');
+    assert.deepEqual(nightAwards(six), []);
+    ok('no awards before any game is finished');
+  }
+
+  /* Rooms survive a restart: play a bit, stop the server, start a new one, reconnect. */
+  async function restartCheck(label, port, extra) {
+    let srv = await startServer(port, extra);
+    const url = 'http://localhost:' + port;
+    const names = ['R1', 'R2', 'R3'];
+    const ps = names.map((n) => client(n, n + Math.random(), url));
+    await ps[0].until((s) => s === null);
+    assert.ok((await ps[0].send('room:create', { roomName: 'Saved night', name: 'R1' })).ok);
+    await ps[0].until((s) => s && s.room);
+    const rc = ps[0].state.room.code;
+    for (const p of ps.slice(1)) assert.ok((await p.send('room:join', { code: rc, name: p.label })).ok);
+    for (const p of ps) assert.ok((await p.send('player:ready')).ok);
+    await ps[0].until((s) => s.room.players.every((p) => p.ready));
+    assert.ok((await ps[0].send('pair:add', { pair: { majority: 'Moon', undercover: 'Sun' } })).ok);
+    assert.ok((await ps[0].send('game:start')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
+    const firstLooker = ps.find((p) => p.state.me === ps[0].state.game.revealTurn);
+    assert.ok((await firstLooker.send('word:show')).ok);
+    await firstLooker.until((s) => s.game.myWord);
+    const word = firstLooker.state.game.myWord;
+    assert.ok((await firstLooker.send('word:hide')).ok);
+    await ps[0].until((s) => Object.keys(s.game.revealed).length === 1);
+    await wait(400); // let the save land
+    ps.forEach((p) => p.s.disconnect());
+    await stopServer(srv);
+
+    srv = await startServer(port, extra);
+    assert.match(srv.output(), /Restored 1 room/);
+    const back = ps.map((p) => client(p.label + "'", p.token, url));
+    await Promise.all(back.map((p) => p.until((s) => s && s.room && s.room.code === rc)));
+    const st = back[0].state;
+    assert.equal(st.screen, 'reveal');
+    assert.equal(st.room.name, 'Saved night');
+    assert.equal(Object.keys(st.game.revealed).length, 1);
+    assert.equal(st.room.settings.customPairs.length, 1);
+    assert.ok(st.room.players.find((p) => p.host).name === 'R1');
+    // the game carries on: the next player can look at their word (same pair as before the restart)
+    const next = back.find((p) => p.state.me === back[0].state.game.revealTurn);
+    assert.ok((await next.send('word:show')).ok);
+    await next.until((s) => s.game.myWord);
+    const both = [word, next.state.game.myWord];
+    assert.ok(both.every((w) => typeof w === 'string' && w.length > 0));
+    ok(label + ': after a restart everyone reconnects to the same room, game, settings and host');
+    back.forEach((p) => p.s.disconnect());
+    await stopServer(srv);
+  }
+
+  console.log('Saving rooms (restarts and redeploys)');
+  {
+    const file = path.join(os.tmpdir(), 'purrjury-test-' + process.pid + '.json');
+    try { await restartCheck('file storage', 3998, { PURRJURY_STORE_FILE: file }); } finally { fs.rmSync(file, { force: true }); }
+    const redis = await startFakeRedis();
+    try {
+      await restartCheck('Redis storage', 3997, { REDIS_URL: 'redis://127.0.0.1:' + redis.port });
+      assert.ok([...redis.keys()].some((k) => k.startsWith('purrjury:room:')));
+      assert.ok(redis.ttl([...redis.keys()][0]) > 0);
+      ok('Redis entries are keyed per room and expire on their own');
+    } finally { await redis.close(); }
+  }
 
   console.log(`\nAll ${passed} checks passed.`);
 } catch (err) {

@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import { play } from '../sound.js';
 import { NudgeButton } from '../components/Nudge.jsx';
 
 /* Two cartoon eyes that look around and blink. */
@@ -24,6 +26,7 @@ export default function Reveal({ ctx }) {
   // my place in line: players before me who still haven't looked
   const line = players.filter((p) => !g.revealed[p.id]);
   const ahead = Math.max(0, line.findIndex((p) => p.id === me.id));
+  useEffect(() => { if (shown) play('whoosh'); }, [!!shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="fade stack">

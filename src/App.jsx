@@ -16,8 +16,12 @@ import Results from './screens/Results.jsx';
 import Offline from './components/Offline.jsx';
 import { NudgeAlert } from './components/Nudge.jsx';
 import FloatingChat from './components/FloatingChat.jsx';
+import LastChance from './screens/LastChance.jsx';
+import VoteReveal from './components/VoteReveal.jsx';
+import SoundToggle from './components/SoundToggle.jsx';
+import { play } from './sound.js';
 
-const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'results'];
+const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
 
 export const ACCENT = '#ff6b5b';
 
@@ -87,6 +91,8 @@ export default function App() {
       avatarOf: (id) => (find(id) ? find(id).avatar : DEFAULT_AVATAR),
       // Typed clues, in round order, so remote players can follow along.
       cluesOf: (id) => ((view.game && view.game.clues) || []).filter((c) => c.playerId === id).map((c) => c.text),
+      // the same clues with their position in the game, for reactions
+      clueEntriesOf: (id) => ((view.game && view.game.clues) || []).map((c, index) => ({ ...c, index })).filter((c) => c.playerId === id),
     };
   }, [view, busy, act, error]);
 
@@ -95,14 +101,32 @@ export default function App() {
   const needsMe = !!(ctx && ctx.me && ctx.g && (
     (view.screen === 'reveal' && ctx.g.revealTurn === ctx.me.id && !ctx.g.viewing) ||
     (view.screen === 'describe' && ctx.g.sequence[ctx.g.turn] === ctx.me.id) ||
-    (view.screen === 'vote' && !ctx.g.votedIds.includes(ctx.me.id))
+    (view.screen === 'vote' && !ctx.g.votedIds.includes(ctx.me.id)) ||
+    (view.screen === 'lastchance' && ctx.g.verdict && ctx.g.verdict.eliminatedId === ctx.me.id)
   ));
   useEffect(() => {
     if (!needsMe) { document.title = 'PURRJURY'; return undefined; }
     try { navigator.vibrate?.([120, 80, 120]); } catch { /* not supported */ }
+    play('turn');
     document.title = '🐾 Your turn! · PURRJURY';
     return () => { document.title = 'PURRJURY'; };
   }, [needsMe, view && view.screen]);
+
+  // The verdict gets its dramatic reveal when the last vote comes in (not when reconnecting later).
+  const [reveal, setReveal] = useState(null);
+  const prevScreen = useRef(view && view.screen);
+  useEffect(() => {
+    const now = view ? view.screen : null;
+    const before = prevScreen.current;
+    prevScreen.current = now;
+    if (!view || !view.game) { setReveal(null); return; }
+    if (before === 'vote' && (now === 'lastchance' || now === 'results') && view.game.verdict) {
+      setReveal({ ...view.game.verdict, key: Date.now() });
+    }
+    if (before === 'lastchance' && now === 'results' && view.game.results && view.game.results.guess) {
+      play(view.game.results.guess.correct ? 'ding' : 'buzz');
+    }
+  }, [view && view.screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Leaving the room: back to Home.
   const leaveRoom = async () => {
@@ -140,6 +164,7 @@ export default function App() {
     else if (view.screen === 'discuss') body = <Discuss ctx={ctx} />;
     else if (view.screen === 'vote') body = <Vote ctx={ctx} />;
     else if (view.screen === 'tie') body = <Tie ctx={ctx} />;
+    else if (view.screen === 'lastchance') body = <LastChance ctx={ctx} />;
     else if (view.screen === 'results') body = <Results ctx={ctx} onLeave={leaveRoom} />;
     if (view.screen !== 'lobby') body = <>{<Offline ctx={ctx} />}{view.notice && view.screen !== 'results' && <div role="status" className="pill" style={{ display: 'block', textTransform: 'none', textAlign: 'center', color: 'var(--yellow)', marginBottom: 14 }}>{view.notice}</div>}{body}</>;
   }
@@ -153,11 +178,14 @@ export default function App() {
               <Paw size={20} color={ACCENT} />
               <span>PURR<span style={{ color: ACCENT }}>JURY</span></span>
             </div>
-            {view && view.room ? (
-              <div className="pill" style={{ background: 'var(--card)', color: 'var(--cream)', textTransform: 'none' }}>
-                Room <span style={{ letterSpacing: '.1em', color: ACCENT }}>{view.room.code}</span>
-              </div>
-            ) : <span style={{ display: 'inline-flex', gap: 2 }}><Whiskers width={26} /><Whiskers width={26} flip /></span>}
+            <div className="topbar-right">
+              {view && view.room ? (
+                <div className="pill" style={{ background: 'var(--card)', color: 'var(--cream)', textTransform: 'none' }}>
+                  Room <span style={{ letterSpacing: '.1em', color: ACCENT }}>{view.room.code}</span>
+                </div>
+              ) : <span style={{ display: 'inline-flex', gap: 2 }}><Whiskers width={26} /><Whiskers width={26} flip /></span>}
+              <SoundToggle />
+            </div>
           </div>
           {view !== undefined && !online && (
             <div role="status" className="pill" style={{ display: 'block', textAlign: 'center', marginBottom: 12, color: 'var(--yellow)', textTransform: 'none' }}>
@@ -169,6 +197,7 @@ export default function App() {
         </div>
       </main>
       {ctx && <NudgeAlert nameOf={ctx.nameOf} />}
+      {ctx && reveal && <VoteReveal key={reveal.key} ctx={ctx} verdict={reveal} onDone={() => setReveal(null)} />}
     </div>
   );
 }

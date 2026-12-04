@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import RoomSettings from '../components/RoomSettings.jsx';
+import NightRecap from '../components/NightRecap.jsx';
 
 const MIN_PLAYERS = 3;
 
@@ -100,6 +102,9 @@ export default function Lobby({ ctx, onLeave }) {
           );
         })}
       </div>
+
+      <RoomSettings ctx={ctx} />
+      {view.room.gamesPlayed > 0 && <NightRecap ctx={ctx} />}
 
       {error && <div role="alert" className="error">{error}</div>}
 

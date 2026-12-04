@@ -1,6 +1,7 @@
 import Avatar from '../components/Avatar.jsx';
 import Leaderboard from '../components/Leaderboard.jsx';
 import { ClueLine } from '../components/Clues.jsx';
+import NightRecap from '../components/NightRecap.jsx';
 
 const votesText = (n = 0) => n + (n === 1 ? ' vote' : ' votes');
 
@@ -9,7 +10,10 @@ export default function Results({ ctx, onLeave }) {
   const r = g.results;
   const majorityWin = r.outcome === 'majority';
   const eliminatedName = nameOf(r.eliminatedId);
-  const undercoverName = nameOf(r.undercoverId);
+  const ucs = r.undercoverIds || [];
+  const two = ucs.length > 1;
+  const undercoverNames = ucs.map(nameOf).join(' & ');
+  const guess = r.guess;
 
   return (
     <div className="fade stack">
@@ -19,9 +23,16 @@ export default function Results({ ctx, onLeave }) {
         <h2 className="bob" style={{ margin: '4px 0 0', fontSize: 34, color: 'var(--ink)' }}>{majorityWin ? 'Majority team wins!' : 'Undercover wins!'}</h2>
         <p style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--ink)', lineHeight: 1.45 }}>
           {majorityWin
-            ? eliminatedName + ' was the undercover. Nice catch!'
-            : eliminatedName + ' was innocent. ' + undercoverName + ' hid in plain sight.'}
+            ? eliminatedName + (two ? ' was one of the two Undercovers. Nice catch!' : ' was the Undercover. Nice catch!')
+            : eliminatedName + ' was innocent. ' + undercoverNames + (two ? ' hid in plain sight together.' : ' hid in plain sight.')}
         </p>
+        {majorityWin && guess && (
+          <div className={'guess-result ' + (guess.correct ? 'hit' : 'miss')}>
+            {guess.correct
+              ? '🎯 …but ' + eliminatedName + ' guessed “' + guess.text + '” and steals +2!'
+              : guess.text ? '❌ ' + eliminatedName + ' guessed “' + guess.text + '”. Nope!' : '⏰ ' + eliminatedName + ' ran out of time to guess.'}
+          </div>
+        )}
       </div>
 
 
@@ -49,8 +60,10 @@ export default function Results({ ctx, onLeave }) {
           <div className="hand word-label" style={{ color: 'var(--accent)' }}>the undercover word</div>
           <div className="paper paper-undercover" style={{ transform: 'rotate(-2deg)' }}>
             <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-              <Avatar config={avatarOf(r.undercoverId)} size={64} label={undercoverName + "'s avatar"} />
-              <div style={{ fontWeight: 800, fontSize: 15 }}>{ctx.labelOf(r.undercoverId)} · the Undercover</div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {ucs.map((id) => <Avatar key={id} config={avatarOf(id)} size={64} label={nameOf(id) + "'s avatar"} />)}
+              </div>
+              <div style={{ fontWeight: 800, fontSize: 15 }}>{ucs.map(ctx.labelOf).join(' & ')} · {two ? 'the Undercovers' : 'the Undercover'}</div>
               <div className="hand" style={{ fontSize: 44, fontWeight: 700, lineHeight: 1.1 }}>{r.undercover}</div>
             </div>
           </div>
@@ -61,6 +74,7 @@ export default function Results({ ctx, onLeave }) {
       </div>
 
       <Leaderboard ctx={ctx} awarded={r.awarded} speeds={r.speeds} quickest={r.quickest} />
+      <NightRecap ctx={ctx} />
 
       <div className="card stack" style={{ gap: 8 }}>
         <div style={{ fontWeight: 800, fontSize: 15 }}>Votes</div>
@@ -70,7 +84,7 @@ export default function Results({ ctx, onLeave }) {
             <div key={p.id} className="row" style={{ background: 'var(--chip-idle)', padding: '8px 10px', fontSize: 13, alignItems: 'flex-start' }}>
               <Avatar config={p.avatar} size={30} label={p.name + "'s avatar"} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 800 }}>{ctx.labelOf(p.id)}{p.id === r.undercoverId ? '  (undercover)' : ''}</div>
+                <div style={{ fontWeight: 800 }}>{ctx.labelOf(p.id)}{ucs.includes(p.id) ? '  (undercover)' : ''}</div>
                 <ClueLine clues={cluesOf(p.id)} style={{ marginTop: 3 }} />
                 <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>Voted by: {voters.length ? voters.join(', ') : 'nobody'}</div>
               </div>

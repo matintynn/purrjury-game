@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
-import { ClueLine } from '../components/Clues.jsx';
+import ClueReactions from '../components/ClueReactions.jsx';
+import SusMeter from '../components/SusMeter.jsx';
 
 /* Everyone's clues, folded away by default so the chat stays in view with a big room. */
 export function CluesPanel({ ctx, defaultOpen = false }) {
@@ -17,7 +18,7 @@ export function CluesPanel({ ctx, defaultOpen = false }) {
           <Avatar config={p.avatar} size={30} label={p.name + "'s avatar"} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 800, fontSize: 14 }}>{labelOf(p.id)}</div>
-            <ClueLine clues={cluesOf(p.id)} style={{ color: 'var(--muted)', marginTop: 2 }} />
+            <ClueReactions ctx={ctx} playerId={p.id} />
           </div>
         </div>
       ))}
@@ -38,6 +39,7 @@ export default function Discuss({ ctx }) {
           : <div className="muted" style={{ fontSize: 14 }}>Waiting for the Room Master to open voting…</div>}
         {error && <div role="alert" className="error">{error}</div>}
       </div>
+      <SusMeter ctx={ctx} />
       <CluesPanel ctx={ctx} />
     </div>
   );

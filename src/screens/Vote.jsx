@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import { ClueLine } from '../components/Clues.jsx';
+import SusMeter from '../components/SusMeter.jsx';
 
 /* Secret ballot: the pick stays on this phone until it is locked in. */
 export default function Vote({ ctx }) {
@@ -49,6 +50,7 @@ export default function Vote({ ctx }) {
       )}
       {error && <div role="alert" className="error">{error}</div>}
     </div>
+    {Object.keys(g.susCounts || {}).length > 0 && <SusMeter ctx={ctx} interactive={false} />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { socket, send } from '../socket.js';
+import { play } from '../sound.js';
 
 const COOLDOWN_MS = 8000; // matches the server's NUDGE_COOLDOWN_MS
 
@@ -30,24 +31,6 @@ export function NudgeButton({ targetId, name }) {
   );
 }
 
-/* A short beep, where the browser allows sound. */
-function beep() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    const ac = new Ctx();
-    [0, 0.18].forEach((t) => {
-      const o = ac.createOscillator(); const gn = ac.createGain();
-      o.type = 'triangle'; o.frequency.value = 880;
-      gn.gain.setValueAtTime(0.0001, ac.currentTime + t);
-      gn.gain.exponentialRampToValueAtTime(0.25, ac.currentTime + t + 0.02);
-      gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t + 0.14);
-      o.connect(gn).connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.15);
-    });
-    setTimeout(() => ac.close(), 600);
-  } catch { /* no sound, that's fine */ }
-}
-
 /* What the nudged player sees: a shaking banner on top of whatever screen they're on. */
 export function NudgeAlert({ nameOf }) {
   const [alert, setAlert] = useState(null); // { from, screen, key }
@@ -56,7 +39,7 @@ export function NudgeAlert({ nameOf }) {
     const onNudge = ({ from, screen } = {}) => {
       setAlert({ from, screen, key: Date.now() });
       try { navigator.vibrate?.([250, 120, 250, 120, 250]); } catch { /* not supported */ }
-      beep();
+      play('boop');
       clearTimeout(hide);
       hide = setTimeout(() => setAlert(null), 5000);
     };

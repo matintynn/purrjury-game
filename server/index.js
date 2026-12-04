@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { Server } from 'socket.io';
 import * as G from './game.js';
+import { createStore } from './store.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 // Players keep their seat while offline (phone locked, app switched). A room is only cleared
@@ -25,13 +26,57 @@ const sessions = new Map();  // token -> { code, playerId }
 const sockets = new Map();   // playerId -> socket
 const idleTimers = new Map(); // room code -> cleanup timeout (set when nobody in the room is connected)
 
+const guessTimers = new Map(); // room code -> timeout that ends the last-chance guess
+
 const newId = () => randomBytes(6).toString('hex');
+
+/* ---------- saving rooms (survive restarts and redeploys) ---------- */
+const store = createStore();
+const pendingSaves = new Map(); // room code -> timeout (changes are batched for a moment)
+const SAVE_DELAY_MS = 250;
+
+const entryFor = (room) => ({
+  room,
+  sessions: Object.fromEntries([...sessions].filter(([, s]) => s.code === room.code).map(([t, s]) => [t, s.playerId])),
+});
+function persist(room) {
+  if (!store || pendingSaves.has(room.code)) return;
+  pendingSaves.set(room.code, setTimeout(() => {
+    pendingSaves.delete(room.code);
+    if (rooms.get(room.code) !== room) return;
+    store.save(room.code, entryFor(room)).catch((e) => console.error('Save failed:', e.message));
+  }, SAVE_DELAY_MS));
+}
+async function saveAllNow() {
+  if (!store) return;
+  for (const t of pendingSaves.values()) clearTimeout(t);
+  pendingSaves.clear();
+  await Promise.all([...rooms.values()].map((r) => store.save(r.code, entryFor(r)).catch(() => {})));
+}
+
+/* The caught Undercover has a few seconds to guess; the server ends it when time runs out. */
+function scheduleGuess(room) {
+  const old = guessTimers.get(room.code);
+  const deadline = room.screen === 'lastchance' && room.game && room.game.guess ? room.game.guess.deadline : null;
+  if (old && old.deadline === deadline) return; // already counting down for this guess
+  if (old) clearTimeout(old.timer);
+  guessTimers.delete(room.code);
+  if (!deadline) return;
+  const timer = setTimeout(() => {
+    guessTimers.delete(room.code);
+    const r = rooms.get(room.code);
+    if (r && G.expireGuess(r)) broadcast(r);
+  }, Math.max(0, deadline - Date.now()) + 50);
+  guessTimers.set(room.code, { deadline, timer });
+}
 
 function broadcast(room) {
   for (const p of room.players) {
     const s = sockets.get(p.id);
     if (s) s.emit('state', G.viewFor(room, p.id));
   }
+  scheduleGuess(room);
+  persist(room);
 }
 
 const tokenOf = (playerId) => {
@@ -57,6 +102,11 @@ function dropPlayer(playerId) {
 function closeRoom(code) {
   clearTimeout(idleTimers.get(code));
   idleTimers.delete(code);
+  clearTimeout(guessTimers.get(code)?.timer);
+  guessTimers.delete(code);
+  clearTimeout(pendingSaves.get(code));
+  pendingSaves.delete(code);
+  if (store) store.remove(code).catch(() => {});
   rooms.delete(code);
   for (const [token, sess] of sessions) if (sess.code === code) sessions.delete(token);
 }
@@ -90,6 +140,7 @@ io.on('connection', (socket) => {
     resumedRoom.players.find((p) => p.id === resumed.playerId).connected = true;
     checkIdle(resumedRoom);
     broadcast(resumedRoom);
+    persist(resumedRoom);
   } else {
     if (resumed) sessions.delete(token);
     socket.emit('state', null);
@@ -151,6 +202,11 @@ io.on('connection', (socket) => {
   act('word:hide', (room, pid) => G.hideWord(room, pid));
   act('turn:done', (room, pid, { clue }) => G.completeTurn(room, pid, clue));
   act('chat:send', (room, pid, { text }) => G.sendChat(room, pid, text));
+  act('clue:react', (room, pid, { index, emoji }) => G.reactToClue(room, pid, index, emoji));
+  act('sus:set', (room, pid, { targetId }) => G.setSus(room, pid, targetId ?? null));
+  act('guess:submit', (room, pid, { text }) => G.submitGuess(room, pid, text));
+  act('settings:update', (room, pid, { patch }) => G.updateSettings(room, pid, patch));
+  act('pair:add', (room, pid, { pair }) => G.addCustomPair(room, pid, pair));
 
   // "Bo is typing…": passed straight to the other players, never stored.
   socket.on('chat:typing', () => {
@@ -212,4 +268,41 @@ if (process.env.NODE_ENV === 'production') {
   app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
-http.listen(PORT, () => console.log(`PURRJURY server on http://localhost:${PORT}`));
+/* Load saved rooms, then open the doors. Everyone starts offline until their phone reconnects. */
+async function restore() {
+  if (!store) return;
+  try {
+    // Don't keep players waiting if storage is down: start empty after 5 seconds.
+    const entries = await Promise.race([
+      store.loadAll(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('storage did not answer in 5s')), 5000).unref()),
+    ]);
+    for (const { room, sessions: saved } of entries) {
+      if (!room || !room.code || !Array.isArray(room.players) || !room.players.length) continue;
+      G.upgradeRoom(room);
+      room.players.forEach((p) => { p.connected = false; });
+      if (room.game) room.game.viewing = null;
+      rooms.set(room.code, room);
+      for (const [token, playerId] of Object.entries(saved || {})) {
+        if (room.players.some((p) => p.id === playerId)) sessions.set(token, { code: room.code, playerId });
+      }
+      checkIdle(room);
+      scheduleGuess(room);
+    }
+    console.log(`Restored ${rooms.size} room(s) from ${store.kind} storage`);
+  } catch (e) {
+    console.error('Could not load saved rooms:', e.message);
+  }
+}
+
+// Render stops the old server on every deploy: save everything first.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, async () => {
+    await saveAllNow();
+    if (store) await store.close();
+    process.exit(0);
+  });
+}
+
+await restore();
+http.listen(PORT, () => console.log(`PURRJURY server on http://localhost:${PORT}` + (store ? ` (saving rooms to ${store.kind})` : '')));

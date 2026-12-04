@@ -1,18 +1,33 @@
 /* PURRJURY game rules. Mirrors reference/Table.dc.html (room, game, screen).
-   The server is authoritative: every action here runs on the server only. */
-import { WORD_BANK } from './wordBank.js';
+   The server is authoritative: every action here runs on the server only.
+   Rooms are plain JSON, so they can be saved and loaded again after a restart. */
+import { WORD_BANK, PACKS, DEFAULT_PACKS, packSize } from './wordBank.js';
+
+/* Pack names and sizes for the settings screen (never the words themselves). */
+const PACK_INFO = PACKS.map((p) => ({ ...p, size: packSize(p.id) }));
 import {
   DEFAULT_AVATAR, COLORS, FACES, EYES, BROWS, NOSE, MOUTH, HAIR, HATS,
 } from '../avatar/avatarParts.js';
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 10;
+export const TWO_UNDERCOVERS_FROM = 7; // rooms this big get two Undercovers (when the setting is on)
+export const GUESS_MS = Number(process.env.PURRJURY_GUESS_MS) || 20_000; // the caught Undercover's last-chance guess
+/* Phones play the vote reveal (one ballot every 550ms, then ~4.3s of drama) before the guess,
+   so the guess clock starts after it. Keep in step with src/components/VoteReveal.jsx. */
+const REVEAL_GRACE = process.env.PURRJURY_REVEAL_GRACE_MS;
+export const revealGraceMs = (ballots) => (REVEAL_GRACE !== undefined && REVEAL_GRACE !== '' ? Number(REVEAL_GRACE) : 4500 + 550 * ballots);
 const ROOM_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 export class GameError extends Error {}
 const fail = (msg) => { throw new GameError(msg); };
 
 const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
+const shuffle = (list) => {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
 
 export function makeRoomCode(taken = new Set()) {
   for (;;) {
@@ -24,11 +39,14 @@ export function makeRoomCode(taken = new Set()) {
 }
 
 const EMPTY_GAME = {
-  category: '', majority: '', undercover: '', undercoverId: null, sequence: [],
+  pairId: '', category: '', majority: '', undercover: '', undercoverIds: [], sequence: [],
   round: 1, turn: 0, done: {}, revealed: {}, viewing: null, votes: {}, counts: {},
-  clues: [], // [{ round, playerId, text }] public: everyone sees them, so remote players can follow
-  chat: [],  // [{ id, playerId, text }] discussion chat for this game
+  clues: [],     // [{ round, playerId, text, ms }] public, so remote players can follow
+  reactions: {}, // clue index -> { emoji: [playerIds] }
+  sus: {},       // discussion "sus meter": playerId -> the player they suspect
+  chat: [],      // [{ id, playerId, text }] chat for this game
   turnStartedAt: 0, // when the current speaker's turn began (hidden clue timer)
+  guess: null,   // the caught Undercover's last chance: { deadline, text, correct }
   awarded: null, // playerId -> points won this game, set once when results arrive
   candidates: null, tieCount: 0, eliminatedId: null, outcome: null,
 };
@@ -64,8 +82,73 @@ function assignAvatar(avatar, takenPlayers) {
 }
 
 const cleanText = (s, max) => (typeof s === 'string' ? s.trim().replace(/\s+/g, ' ').slice(0, max) : '');
+const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+
+/* ---------- room settings (Room Master, between games) ---------- */
+export const CUSTOM_MAX = 60;  // custom pairs per room
+export const WORD_MAX = 24;    // characters per custom word
+export const DEFAULT_SETTINGS = { packs: DEFAULT_PACKS, customPairs: [], useCustom: true, twoUndercovers: true };
+
+const cleanPair = (p) => {
+  if (!p || typeof p !== 'object') return null;
+  const majority = cleanText(p.majority, WORD_MAX);
+  const undercover = cleanText(p.undercover, WORD_MAX);
+  if (!majority || !undercover || norm(majority) === norm(undercover) || !norm(majority) || !norm(undercover)) return null;
+  return { majority, undercover };
+};
+
+export function updateSettings(room, id, patch) {
+  requireHost(room, id);
+  if (room.game && room.screen !== 'results') fail('Change settings between games.');
+  if (!patch || typeof patch !== 'object') fail('Nothing to change.');
+  const s = { ...room.settings };
+  if (Array.isArray(patch.packs)) {
+    s.packs = PACKS.map((p) => p.id).filter((pid) => patch.packs.includes(pid));
+  }
+  if (Array.isArray(patch.customPairs)) {
+    const seen = new Set();
+    const pairs = [];
+    for (const raw of patch.customPairs.slice(0, CUSTOM_MAX * 2)) {
+      const p = cleanPair(raw);
+      if (!p) continue;
+      const key = norm(p.majority) + '|' + norm(p.undercover);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      pairs.push(p);
+    }
+    if (pairs.length > CUSTOM_MAX) fail('Up to ' + CUSTOM_MAX + ' custom pairs per room.');
+    s.customPairs = pairs;
+  }
+  if (typeof patch.useCustom === 'boolean') s.useCustom = patch.useCustom;
+  if (typeof patch.twoUndercovers === 'boolean') s.twoUndercovers = patch.twoUndercovers;
+  room.settings = s;
+}
+
+/* Adds one custom pair (with a helpful error when it isn't valid). */
+export function addCustomPair(room, id, pair) {
+  requireHost(room, id);
+  const majority = cleanText(pair && pair.majority, WORD_MAX);
+  const undercover = cleanText(pair && pair.undercover, WORD_MAX);
+  if (!majority || !undercover) fail('Type both words.');
+  if (norm(majority) === norm(undercover)) fail('The two words need to be different.');
+  const key = norm(majority) + '|' + norm(undercover);
+  if (room.settings.customPairs.some((p) => norm(p.majority) + '|' + norm(p.undercover) === key)) fail('You already added that pair.');
+  if (room.settings.customPairs.length >= CUSTOM_MAX) fail('Up to ' + CUSTOM_MAX + ' custom pairs per room.');
+  updateSettings(room, id, { customPairs: [...room.settings.customPairs, { majority, undercover }], useCustom: true });
+}
+
+/* All pairs the next game can draw from. Custom pairs get ids too, so they don't repeat either. */
+export function wordPool(settings) {
+  const fromPacks = WORD_BANK.filter((w) => w.packs.some((p) => settings.packs.includes(p)));
+  const custom = settings.useCustom ? settings.customPairs.map((p) => ({
+    id: 'custom:' + norm(p.majority) + '|' + norm(p.undercover), category: 'Custom', majority: p.majority, undercover: p.undercover,
+  })) : [];
+  return [...fromPacks, ...custom];
+}
 
 /* ---------- room + lobby ---------- */
+const newStats = () => ({ games: 0, undercover: 0, escapes: 0, sherlock: 0, suspected: 0, guessHits: 0, clueMs: 0, clues: 0, laughs: 0 });
+
 export function createRoom({ code, roomName, name, playerId, avatar }) {
   const n = cleanText(name, 16);
   if (!n) fail('Type your player name first.');
@@ -76,9 +159,12 @@ export function createRoom({ code, roomName, name, playerId, avatar }) {
     game: null,
     screen: 'lobby',
     notice: '',
-    lastPair: null,
-    usedPairs: [], // word pairs already played in this room, so none repeat until all 40 are used
-    scores: {},    // playerId -> points for the night
+    lastPair: null,      // id of the last pair played
+    usedPairs: [],       // ids of pairs already played here, so none repeat until the pool runs out
+    scores: {},          // playerId -> points for the night
+    stats: { [playerId]: newStats() }, // playerId -> numbers behind the end-of-night awards
+    gamesPlayed: 0,
+    settings: { ...DEFAULT_SETTINGS, packs: [...DEFAULT_SETTINGS.packs] },
   };
 }
 
@@ -93,8 +179,11 @@ export function joinRoom(room, { code, name, playerId, avatar }) {
   if (room.players.some((p) => p.name.toLowerCase() === n.toLowerCase())) fail('Someone already has that name.');
   const av = assignAvatar(avatar, room.players);
   room.players.push({ id: playerId, name: n, host: false, ready: false, avatar: av, avatarDone: false, connected: true });
+  room.stats[playerId] = newStats();
   room.notice = '';
 }
+
+const isUndercover = (g, id) => g.undercoverIds.includes(id);
 
 /* Removes a player (they left, or the host removed them while offline).
    The game keeps going without them when it can. Returns true when the room is now empty. */
@@ -105,10 +194,20 @@ export function removePlayer(room, playerId) {
   if (room.players.length === 0) return true;
   if (leaving.host) room.players[0].host = true;
   delete room.scores[playerId];
+  delete room.stats[playerId];
   const g = room.game;
   if (g && room.screen !== 'results') {
-    if (playerId === g.undercoverId || room.players.length < MIN_PLAYERS) {
-      // Without the Undercover (or with under 3 players) the round can't finish.
+    if (room.screen === 'lastchance' && playerId === g.eliminatedId) {
+      // the caught Undercover left before guessing: no steal
+      g.guess = { ...g.guess, text: '', correct: false };
+      room.screen = 'results';
+      settle(room);
+      room.notice = leaving.name + ' left before guessing.';
+      return false;
+    }
+    const lastUndercover = isUndercover(g, playerId) && g.undercoverIds.length === 1;
+    if (lastUndercover || room.players.length < MIN_PLAYERS) {
+      // Without an Undercover (or with under 3 players) the round can't finish.
       room.game = null;
       room.screen = 'lobby';
       room.players.forEach((p) => { p.ready = false; });
@@ -124,10 +223,11 @@ export function removePlayer(room, playerId) {
 }
 
 /* Points, awarded once per game:
-   - majority catch the Undercover: every majority player +1
-   - Undercover escapes: Undercover +3
+   - majority catch an Undercover: every majority player +1
+   - Undercovers escape (an innocent player is voted out): each Undercover +3
+   - the caught Undercover guesses the majority word: +2
    - quickest clues (lowest average clue time, from the hidden turn timer): +1 */
-export const POINTS = { majorityCatch: 1, undercoverEscape: 3, quickest: 1 };
+export const POINTS = { majorityCatch: 1, undercoverEscape: 3, lastChance: 2, quickest: 1 };
 
 /* Average clue time per player still in the room, fastest first. */
 export function clueSpeeds(g, players) {
@@ -143,12 +243,14 @@ export function clueSpeeds(g, players) {
 function settle(room) {
   const g = room.game;
   if (!g || room.screen !== 'results' || g.awarded) return;
+  const here = (id) => room.players.some((p) => p.id === id);
   const awarded = {};
   const add = (id, pts) => { awarded[id] = (awarded[id] || 0) + pts; };
   if (g.outcome === 'majority') {
-    room.players.forEach((p) => { if (p.id !== g.undercoverId) add(p.id, POINTS.majorityCatch); });
-  } else if (room.players.some((p) => p.id === g.undercoverId)) {
-    add(g.undercoverId, POINTS.undercoverEscape);
+    room.players.forEach((p) => { if (!isUndercover(g, p.id)) add(p.id, POINTS.majorityCatch); });
+    if (g.guess && g.guess.correct && here(g.eliminatedId)) add(g.eliminatedId, POINTS.lastChance);
+  } else {
+    g.undercoverIds.filter(here).forEach((id) => add(id, POINTS.undercoverEscape));
   }
   const speeds = clueSpeeds(g, room.players);
   const quickest = speeds.length ? speeds.filter((x) => x.avgMs === speeds[0].avgMs).map((x) => x.playerId) : [];
@@ -157,14 +259,45 @@ function settle(room) {
   g.awarded = awarded;
   g.speeds = speeds;
   g.quickest = quickest;
+
+  // numbers for the end-of-night awards
+  room.gamesPlayed = (room.gamesPlayed || 0) + 1;
+  for (const p of room.players) {
+    const s = room.stats[p.id] || (room.stats[p.id] = newStats());
+    s.games += 1;
+    if (isUndercover(g, p.id)) {
+      s.undercover += 1;
+      if (g.outcome === 'undercover') s.escapes += 1;
+    }
+    const target = g.votes[p.id];
+    if (target && isUndercover(g, target)) s.sherlock += 1;
+    if (!isUndercover(g, p.id)) s.suspected += Object.values(g.votes).filter((t) => t === p.id).length;
+    for (const c of g.clues) if (c.playerId === p.id && typeof c.ms === 'number') { s.clueMs += c.ms; s.clues += 1; }
+    g.clues.forEach((c, i) => { if (c.playerId === p.id) s.laughs += ((g.reactions[i] || {})['😂'] || []).length; });
+  }
+  if (g.guess && g.guess.correct && room.stats[g.eliminatedId]) room.stats[g.eliminatedId].guessHits += 1;
 }
 
+/* After the votes pick someone: an Undercover gets a last-chance guess, an innocent ends the game. */
 function eliminate(room, eliminatedId) {
   const g = room.game;
   g.eliminatedId = eliminatedId;
-  g.outcome = eliminatedId === g.undercoverId ? 'majority' : 'undercover';
-  room.screen = 'results';
-  settle(room);
+  if (isUndercover(g, eliminatedId)) {
+    g.outcome = 'majority';
+    g.guess = { deadline: Date.now() + revealGraceMs(Object.keys(g.votes).length) + GUESS_MS, text: null, correct: null };
+    room.screen = 'lastchance';
+  } else {
+    g.outcome = 'undercover';
+    room.screen = 'results';
+    settle(room);
+  }
+}
+
+/* Applies a vote result: still voting, a tie, or someone is out. */
+function applyVotes(room, next) {
+  room.game = next.game;
+  if (next.screen === 'results') eliminate(room, next.game.eliminatedId);
+  else room.screen = next.screen;
 }
 
 /* Takes a removed player out of the running round and moves the game on if they were holding it up. */
@@ -173,8 +306,10 @@ function continueWithout(room, id) {
   const strip = (o) => { const c = { ...o }; delete c[id]; return c; };
   const idx = g.sequence.indexOf(id);
   g.sequence = g.sequence.filter((x) => x !== id);
+  g.undercoverIds = g.undercoverIds.filter((x) => x !== id);
   g.done = strip(g.done);
   g.revealed = strip(g.revealed);
+  g.sus = Object.fromEntries(Object.entries(g.sus).filter(([v, t]) => v !== id && t !== id));
   if (g.viewing === id) g.viewing = null;
 
   if (room.screen === 'reveal' && room.players.every((p) => g.revealed[p.id])) {
@@ -195,12 +330,7 @@ function continueWithout(room, id) {
     const votes = {};
     for (const [voter, target] of Object.entries(g.votes)) if (voter !== id && target !== id) votes[voter] = target;
     g.votes = votes;
-    if (room.screen === 'vote') {
-      const next = resolveVotes(g, votes, room.players);
-      room.game = next.game;
-      room.screen = next.screen;
-      settle(room);
-    }
+    if (room.screen === 'vote') applyVotes(room, resolveVotes(g, votes, room.players));
   }
 }
 
@@ -214,6 +344,7 @@ export function assertCanRemove(room, hostId, targetId) {
 }
 
 const player = (room, id) => room.players.find((p) => p.id === id) || fail('You are not in this room.');
+const isHostId = (room, id) => !!room.players.find((p) => p.id === id && p.host);
 const requireHost = (room, id) => { if (!player(room, id).host) fail('Only the Room Master can do that.'); };
 const requireScreen = (room, ...screens) => { if (!screens.includes(room.screen)) fail('That step is over.'); };
 
@@ -248,21 +379,27 @@ export function startGame(room, id) {
   if (room.players.length < MIN_PLAYERS) fail('You need at least ' + MIN_PLAYERS + ' players.');
   if (room.screen === 'lobby' && !room.players.every((p) => p.ready)) fail('Everyone has to tap Ready first.');
 
-  // New pair every game, no repeats until every pair has been played (then start over).
-  let choices = WORD_BANK.filter((w) => !room.usedPairs.includes(w));
-  if (!choices.length) { room.usedPairs = []; choices = WORD_BANK.filter((w) => w !== room.lastPair); }
+  // New pair every game, no repeats until every pair in the pool has been played (then start over).
+  const pool = wordPool(room.settings);
+  if (!pool.length) fail('Pick at least one word pack or add your own pairs.');
+  let choices = pool.filter((w) => !room.usedPairs.includes(w.id));
+  if (!choices.length) {
+    room.usedPairs = [];
+    choices = pool.length > 1 ? pool.filter((w) => w.id !== room.lastPair) : pool;
+  }
   const pair = pickOne(choices);
-  room.usedPairs.push(pair);
+  room.usedPairs.push(pair.id);
   const ids = room.players.map((p) => p.id);
-  const undercoverId = pickOne(ids);
+  const howMany = room.settings.twoUndercovers && ids.length >= TWO_UNDERCOVERS_FROM ? 2 : 1;
+  const undercoverIds = shuffle(ids).slice(0, howMany);
   const start = Math.floor(Math.random() * ids.length);
   const sequence = ids.slice(start).concat(ids.slice(0, start));
-  room.lastPair = pair;
+  room.lastPair = pair.id;
   room.notice = '';
   room.game = {
     ...EMPTY_GAME,
-    category: pair.category, majority: pair.majority, undercover: pair.undercover,
-    undercoverId, sequence,
+    pairId: pair.id, category: pair.category, majority: pair.majority, undercover: pair.undercover,
+    undercoverIds, sequence,
   };
   room.screen = 'reveal';
 }
@@ -314,10 +451,10 @@ export function releaseViewing(room, id) {
 export const CLUE_MAX = 60;
 // The "Second Round" card shows for ~3s; the first speaker's clock starts after it.
 const ROUND2_GRACE_MS = 3000;
-const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
 /* Only the player's own word is checked, so an error can't leak anything about the other word. */
-const saysOwnWord = (g, id, text) => norm(text).includes(norm(g.undercoverId === id ? g.undercover : g.majority));
+const wordOf = (g, id) => (isUndercover(g, id) ? g.undercover : g.majority);
+const saysOwnWord = (g, id, text) => norm(text).includes(norm(wordOf(g, id)));
 
 export function completeTurn(room, id, clue) {
   requireScreen(room, 'describe');
@@ -337,11 +474,43 @@ export function completeTurn(room, id, clue) {
   room.screen = 'discuss';
 }
 
-/* ---------- discussion chat (for players who aren't in the room) ---------- */
+/* ---------- reactions on clues ---------- */
+export const REACTIONS = ['😂', '🤔', '🤨', '🔥'];
+export function reactToClue(room, id, index, emoji) {
+  requireScreen(room, 'describe', 'discuss', 'vote', 'tie');
+  player(room, id);
+  const g = room.game;
+  const clue = Number.isInteger(index) ? g.clues[index] : null;
+  if (!clue) fail('That clue is gone.');
+  if (!REACTIONS.includes(emoji)) fail('Pick one of the reactions.');
+  if (clue.playerId === id) fail("You can't react to your own clue.");
+  const forClue = { ...(g.reactions[index] || {}) };
+  const who = forClue[emoji] || [];
+  forClue[emoji] = who.includes(id) ? who.filter((x) => x !== id) : [...who, id]; // tap again to take it back
+  if (!forClue[emoji].length) delete forClue[emoji];
+  g.reactions = { ...g.reactions, [index]: forClue };
+}
+
+/* ---------- sus meter (discussion) ---------- */
+export function setSus(room, id, targetId) {
+  requireScreen(room, 'discuss');
+  player(room, id);
+  const g = room.game;
+  if (targetId === null || targetId === undefined || targetId === g.sus[id]) {
+    const { [id]: _gone, ...rest } = g.sus; // tap the same player again to take it back
+    g.sus = rest;
+    return;
+  }
+  if (targetId === id) fail("You can't suspect yourself.");
+  player(room, targetId);
+  g.sus = { ...g.sus, [id]: targetId };
+}
+
+/* ---------- chat ---------- */
 export const CHAT_MAX = 140;
 const CHAT_KEEP = 200;
 const lastChat = new Map(); // playerId -> time of last message (simple flood guard)
-export const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'results'];
+export const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
 export const NUDGE_COOLDOWN_MS = 8000;
 const lastNudge = new Map(); // sender id -> time of their last nudge
 
@@ -351,7 +520,8 @@ export function sendChat(room, id, message) {
   const g = room.game;
   const text = cleanText(message, CHAT_MAX);
   if (!text) fail('Type a message first.');
-  if (saysOwnWord(g, id, text)) fail("Careful, that message contains your word!");
+  if (room.screen !== 'results' && saysOwnWord(g, id, text)) fail("Careful, that message contains your word!");
+  if (room.screen === 'lastchance' && norm(text).includes(norm(g.majority))) fail("Shh! Don't give the word away now.");
   const now = Date.now();
   if (now - (lastChat.get(id) || 0) < 600) fail('Slow down a little.');
   lastChat.set(id, now);
@@ -389,7 +559,7 @@ export function startTieVote(room, id) {
   room.screen = 'vote';
 }
 
-/* Pure vote resolution, same as the prototype. */
+/* Pure vote resolution, same as the prototype. 'results' here means someone was picked. */
 export function resolveVotes(g, votes, players) {
   if (Object.keys(votes).length < players.length) return { game: { ...g, votes }, screen: 'vote' };
   const pool = g.candidates || players.map((p) => p.id);
@@ -403,7 +573,7 @@ export function resolveVotes(g, votes, players) {
   const top = pool.filter((pid) => counts[pid] === max);
   if (top.length === 1) {
     const eliminatedId = top[0];
-    const outcome = eliminatedId === g.undercoverId ? 'majority' : 'undercover';
+    const outcome = (g.undercoverIds || []).includes(eliminatedId) ? 'majority' : 'undercover';
     return { game: { ...g, votes, counts, eliminatedId, outcome }, screen: 'results' };
   }
   return { game: { ...g, votes, counts, candidates: top, tieCount: g.tieCount + 1 }, screen: 'tie' };
@@ -417,10 +587,47 @@ export function lockVote(room, id, targetId) {
   const pool = g.candidates || room.players.map((p) => p.id);
   if (targetId === id) fail("You can't vote for yourself.");
   if (!pool.includes(targetId)) fail('Pick someone on the ballot.');
-  const next = resolveVotes(g, { ...g.votes, [id]: targetId }, room.players);
-  room.game = next.game;
-  room.screen = next.screen;
+  applyVotes(room, resolveVotes(g, { ...g.votes, [id]: targetId }, room.players));
+}
+
+/* ---------- last chance: the caught Undercover guesses the majority word ---------- */
+const editDistance = (a, b) => {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[a.length][b.length];
+};
+/* Forgiving match: case, accents, spaces and punctuation don't matter; a plural or one typo is fine. */
+export function guessMatches(guess, word) {
+  const a = norm(guess); const b = norm(word);
+  if (!a) return false;
+  if (a === b || a === b + 's' || a + 's' === b || a === b + 'es') return true;
+  return b.length >= 5 && editDistance(a, b) <= 1;
+}
+
+export function submitGuess(room, id, text) {
+  requireScreen(room, 'lastchance');
+  const g = room.game;
+  if (g.eliminatedId !== id) fail('Only the caught Undercover can guess.');
+  const guess = cleanText(text, WORD_MAX + 6);
+  if (!guess) fail('Type your guess first.');
+  g.guess = { ...g.guess, text: guess, correct: guessMatches(guess, g.majority) };
+  room.screen = 'results';
   settle(room);
+}
+
+/* Time's up (the server calls this when the deadline passes). Returns true if it ended the guess. */
+export function expireGuess(room, now = Date.now()) {
+  const g = room.game;
+  if (room.screen !== 'lastchance' || !g || !g.guess || now < g.guess.deadline) return false;
+  g.guess = { ...g.guess, text: '', correct: false };
+  room.screen = 'results';
+  settle(room);
+  return true;
 }
 
 /* ---------- replay ---------- */
@@ -437,6 +644,35 @@ export function backToLobby(room, id) {
   room.screen = 'lobby';
 }
 
+/* ---------- end-of-night awards ---------- */
+const AWARDS = [
+  { id: 'disguise', emoji: '🎭', title: 'Master of Disguise', desc: 'Escaped as the Undercover the most', score: (s) => s.escapes },
+  { id: 'sherlock', emoji: '🔍', title: 'Sherlock', desc: 'Voted for an Undercover the most', score: (s) => s.sherlock },
+  { id: 'speed', emoji: '⚡', title: 'Speed Demon', desc: 'Fastest clues of the night', score: (s) => (s.clues >= 2 ? -s.clueMs / s.clues : null) },
+  { id: 'mindreader', emoji: '🎯', title: 'Mind Reader', desc: 'Guessed the word after getting caught', score: (s) => s.guessHits },
+  { id: 'sus', emoji: '🤨', title: 'Most Sus Innocent', desc: 'Got the most votes without being the Undercover', score: (s) => s.suspected },
+  { id: 'clown', emoji: '😂', title: 'Class Clown', desc: 'Most 😂 on their clues', score: (s) => s.laughs },
+];
+
+export function nightAwards(room) {
+  const out = [];
+  for (const a of AWARDS) {
+    let best = null; let ids = [];
+    for (const p of room.players) {
+      const s = room.stats[p.id];
+      if (!s) continue;
+      const v = a.score(s);
+      if (v === null || v === undefined || (a.id !== 'speed' && v <= 0)) continue;
+      if (best === null || v > best) { best = v; ids = [p.id]; } else if (v === best) ids.push(p.id);
+    }
+    if (ids.length) {
+      const value = a.id === 'speed' ? Math.round(-best) : best;
+      out.push({ id: a.id, emoji: a.emoji, title: a.title, desc: a.desc, playerIds: ids, value });
+    }
+  }
+  return out;
+}
+
 /* ---------- what one player is allowed to see ---------- */
 export function viewFor(room, pid) {
   const g = room.game;
@@ -444,6 +680,9 @@ export function viewFor(room, pid) {
   let game = null;
   if (g) {
     const showsWord = screen === 'reveal' ? g.viewing === pid && !g.revealed[pid] : true;
+    const decided = screen === 'lastchance' || screen === 'results';
+    const susCounts = {};
+    Object.values(g.sus).forEach((t) => { susCounts[t] = (susCounts[t] || 0) + 1; });
     game = {
       sequence: g.sequence,
       round: g.round,
@@ -457,18 +696,26 @@ export function viewFor(room, pid) {
       candidates: g.candidates,
       tieCount: g.tieCount,
       clues: g.clues,
+      reactions: g.reactions,
+      susCounts,
+      mySus: g.sus[pid] || null,
       chat: g.chat,
-      counts: screen === 'tie' || screen === 'results' ? g.counts : {},
+      undercoverCount: g.undercoverIds.length,
+      counts: screen === 'tie' || decided ? g.counts : {},
       // Only this player's own word, never the other word.
-      myWord: showsWord ? (g.undercoverId === pid ? g.undercover : g.majority) : null,
+      myWord: showsWord ? wordOf(g, pid) : null,
+      // Last chance: everyone knows who was caught; only the final results show the words.
+      verdict: decided ? { eliminatedId: g.eliminatedId, caught: g.outcome === 'majority', votes: g.votes } : null,
+      guess: screen === 'lastchance' ? { deadline: g.guess.deadline, msLeft: Math.max(0, g.guess.deadline - Date.now()), guessMs: GUESS_MS } : null,
       results: screen === 'results' ? {
         category: g.category,
         majority: g.majority,
         undercover: g.undercover,
-        undercoverId: g.undercoverId,
+        undercoverIds: g.undercoverIds,
         eliminatedId: g.eliminatedId,
         outcome: g.outcome,
         votes: g.votes,
+        guess: g.guess ? { text: g.guess.text, correct: !!g.guess.correct } : null,
         awarded: g.awarded || {},
         speeds: g.speeds || [],
         quickest: g.quickest || [],
@@ -481,10 +728,37 @@ export function viewFor(room, pid) {
       code: room.code,
       name: room.name,
       players: room.players.map(({ id, name, host, ready, avatar, avatarDone, connected }) => ({ id, name, host, ready, avatar, avatarDone, connected })),
+      // Custom pairs are secret words: only the Room Master gets them back.
+      settings: isHostId(room, pid) ? room.settings : { ...room.settings, customPairs: [] },
+      customCount: room.settings.customPairs.length,
+      poolSize: wordPool(room.settings).length,
+      packs: PACK_INFO,
+      gamesPlayed: room.gamesPlayed || 0,
     },
     screen,
     scores: room.scores,
+    awards: room.gamesPlayed ? nightAwards(room) : [],
     notice: room.notice,
     game,
   };
+}
+
+/* Rooms saved before a feature existed get its defaults when loaded. */
+export function upgradeRoom(room) {
+  room.settings = { ...DEFAULT_SETTINGS, packs: [...DEFAULT_SETTINGS.packs], ...(room.settings || {}) };
+  room.stats = room.stats || {};
+  room.players.forEach((p) => { if (!room.stats[p.id]) room.stats[p.id] = newStats(); });
+  room.gamesPlayed = room.gamesPlayed || 0;
+  room.usedPairs = (room.usedPairs || []).filter((x) => typeof x === 'string');
+  if (room.lastPair && typeof room.lastPair !== 'string') room.lastPair = null;
+  if (room.game) {
+    const g = room.game;
+    if (!g.undercoverIds) g.undercoverIds = g.undercoverId ? [g.undercoverId] : [];
+    delete g.undercoverId;
+    g.reactions = g.reactions || {};
+    g.sus = g.sus || {};
+    g.chat = g.chat || [];
+    g.clues = g.clues || [];
+  }
+  return room;
 }

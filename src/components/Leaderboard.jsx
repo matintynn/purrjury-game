@@ -36,7 +36,7 @@ export default function Leaderboard({ ctx, awarded = {}, speeds = [], quickest =
         );
       })}
       <div className="caption" style={{ marginTop: 4 }}>
-        How to score: catch the Undercover +1 each · Undercover escapes +3 · quickest clues +1. Times are the average per clue.
+        How to score: catch the Undercover +1 each · Undercover escapes +3 · caught Undercover guesses the word +2 · quickest clues +1. Times are the average per clue.
       </div>
     </div>
   );
