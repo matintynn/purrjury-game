@@ -17,6 +17,7 @@ import Offline from './components/Offline.jsx';
 import { NudgeAlert } from './components/Nudge.jsx';
 import FloatingChat from './components/FloatingChat.jsx';
 import LastChance from './screens/LastChance.jsx';
+import Setup from './screens/Setup.jsx';
 import VoteReveal from './components/VoteReveal.jsx';
 import SoundToggle from './components/SoundToggle.jsx';
 import { play } from './sound.js';
@@ -42,6 +43,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const scrRef = useRef(null);
+  const [setupOpen, setSetupOpen] = useState(false); // Room Master reopened the setup from the lobby
 
   useEffect(() => {
     setView(getState());
@@ -70,7 +72,8 @@ export default function App() {
   const g = view && view.game;
   // Clear stale errors and scroll to top whenever the step changes.
   const picked = !!(view && view.room && (view.room.players.find((p) => p.id === view.me) || {}).avatarDone);
-  const stepKey = view ? `${view.screen}:${g ? g.tieCount : ''}:${picked}` : page;
+  const inSetup = !!(view && view.screen === 'lobby' && (view.room.players.find((p) => p.id === view.me) || {}).host && (!view.room.setupDone || setupOpen));
+  const stepKey = view ? `${view.screen}:${g ? g.tieCount : ''}:${picked}:${inSetup}` : page;
   useEffect(() => {
     setError('');
     scrRef.current?.scrollTo?.(0, 0);
@@ -157,8 +160,9 @@ export default function App() {
     body = null;
   } else {
     const editing = view.screen === 'lobby' && !ctx.me.avatarDone;
-    if (editing) body = <Picker ctx={ctx} onDone={() => {}} />;
-    else if (view.screen === 'lobby') body = <Lobby ctx={ctx} onLeave={leaveRoom} />;
+    if (inSetup) body = <Setup ctx={ctx} first={!view.room.setupDone} onDone={() => setSetupOpen(false)} />;
+    else if (editing) body = <Picker ctx={ctx} onDone={() => {}} />;
+    else if (view.screen === 'lobby') body = <Lobby ctx={ctx} onLeave={leaveRoom} onEditSettings={() => setSetupOpen(true)} />;
     else if (view.screen === 'reveal') body = <Reveal ctx={ctx} />;
     else if (view.screen === 'describe') body = <Describe ctx={ctx} />;
     else if (view.screen === 'discuss') body = <Discuss ctx={ctx} />;

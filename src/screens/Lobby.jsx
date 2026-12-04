@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
-import RoomSettings from '../components/RoomSettings.jsx';
+import { SettingsSummary } from '../components/RoomSettings.jsx';
 import NightRecap from '../components/NightRecap.jsx';
 
 const MIN_PLAYERS = 3;
 
-export default function Lobby({ ctx, onLeave }) {
+export default function Lobby({ ctx, onLeave, onEditSettings }) {
   const { view, players, me, isHost, accent, act, error, setError, busy } = ctx;
   const [copied, setCopied] = useState(false);
   const total = players.length;
@@ -103,7 +103,7 @@ export default function Lobby({ ctx, onLeave }) {
         })}
       </div>
 
-      <RoomSettings ctx={ctx} />
+      <SettingsSummary ctx={ctx} onEdit={onEditSettings} />
       {view.room.gamesPlayed > 0 && <NightRecap ctx={ctx} />}
 
       {error && <div role="alert" className="error">{error}</div>}

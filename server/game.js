@@ -87,7 +87,7 @@ const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 /* ---------- room settings (Room Master, between games) ---------- */
 export const CUSTOM_MAX = 60;  // custom pairs per room
 export const WORD_MAX = 24;    // characters per custom word
-export const DEFAULT_SETTINGS = { packs: DEFAULT_PACKS, customPairs: [], useCustom: true, twoUndercovers: true };
+export const DEFAULT_SETTINGS = { packs: DEFAULT_PACKS, customPairs: [], useCustom: true, twoUndercovers: true, maxPlayers: MAX_PLAYERS };
 
 const cleanPair = (p) => {
   if (!p || typeof p !== 'object') return null;
@@ -121,6 +121,12 @@ export function updateSettings(room, id, patch) {
   }
   if (typeof patch.useCustom === 'boolean') s.useCustom = patch.useCustom;
   if (typeof patch.twoUndercovers === 'boolean') s.twoUndercovers = patch.twoUndercovers;
+  if (patch.maxPlayers !== undefined) {
+    const n = Math.round(Number(patch.maxPlayers));
+    if (!Number.isFinite(n) || n < MIN_PLAYERS || n > MAX_PLAYERS) fail('Pick between ' + MIN_PLAYERS + ' and ' + MAX_PLAYERS + ' players.');
+    if (n < room.players.length) fail('There are already ' + room.players.length + ' players in the room.');
+    s.maxPlayers = n;
+  }
   room.settings = s;
 }
 
@@ -165,7 +171,14 @@ export function createRoom({ code, roomName, name, playerId, avatar }) {
     stats: { [playerId]: newStats() }, // playerId -> numbers behind the end-of-night awards
     gamesPlayed: 0,
     settings: { ...DEFAULT_SETTINGS, packs: [...DEFAULT_SETTINGS.packs] },
+    setupDone: false,    // the Room Master's first-time setup (players, words, sound)
   };
+}
+
+/* The Room Master finished the setup steps after creating the room. */
+export function finishSetup(room, id) {
+  requireHost(room, id);
+  room.setupDone = true;
 }
 
 export function joinRoom(room, { code, name, playerId, avatar }) {
@@ -175,7 +188,7 @@ export function joinRoom(room, { code, name, playerId, avatar }) {
   if (!c) fail('Enter the room code from the Room Master.');
   if (!room) fail('No room called ' + c + ' is open. Check the code.');
   if (room.game) fail('A game is already running. Wait for the next lobby.');
-  if (room.players.length >= MAX_PLAYERS) fail('That room is full.');
+  if (room.players.length >= (room.settings.maxPlayers || MAX_PLAYERS)) fail('That room is full.');
   if (room.players.some((p) => p.name.toLowerCase() === n.toLowerCase())) fail('Someone already has that name.');
   const av = assignAvatar(avatar, room.players);
   room.players.push({ id: playerId, name: n, host: false, ready: false, avatar: av, avatarDone: false, connected: true });
@@ -734,6 +747,7 @@ export function viewFor(room, pid) {
       poolSize: wordPool(room.settings).length,
       packs: PACK_INFO,
       gamesPlayed: room.gamesPlayed || 0,
+      setupDone: room.setupDone !== false,
     },
     screen,
     scores: room.scores,
@@ -749,6 +763,7 @@ export function upgradeRoom(room) {
   room.stats = room.stats || {};
   room.players.forEach((p) => { if (!room.stats[p.id]) room.stats[p.id] = newStats(); });
   room.gamesPlayed = room.gamesPlayed || 0;
+  if (room.setupDone === undefined) room.setupDone = true;
   room.usedPairs = (room.usedPairs || []).filter((x) => typeof x === 'string');
   if (room.lastPair && typeof room.lastPair !== 'string') room.lastPair = null;
   if (room.game) {

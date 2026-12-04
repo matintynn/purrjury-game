@@ -197,6 +197,7 @@ io.on('connection', (socket) => {
   act('avatar:set', (room, pid, { avatar }) => G.setAvatar(room, pid, avatar));
   act('avatar:save', (room, pid, { avatar }) => G.saveAvatar(room, pid, avatar));
   act('player:ready', (room, pid) => G.toggleReady(room, pid));
+  act('setup:done', (room, pid) => G.finishSetup(room, pid));
   act('game:start', (room, pid) => G.startGame(room, pid));
   act('word:show', (room, pid) => G.showWord(room, pid));
   act('word:hide', (room, pid) => G.hideWord(room, pid));
