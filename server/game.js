@@ -28,6 +28,7 @@ const EMPTY_GAME = {
   round: 1, turn: 0, done: {}, revealed: {}, viewing: null, votes: {}, counts: {},
   clues: [], // [{ round, playerId, text }] public: everyone sees them, so remote players can follow
   chat: [],  // [{ id, playerId, text }] discussion chat for this game
+  turnStartedAt: 0, // when the current speaker's turn began (hidden clue timer)
   awarded: null, // playerId -> points won this game, set once when results arrive
   candidates: null, tieCount: 0, eliminatedId: null, outcome: null,
 };
@@ -122,20 +123,40 @@ export function removePlayer(room, playerId) {
   return false;
 }
 
-/* Points: when the majority catch the Undercover, every majority player gets 1.
-   When the Undercover escapes, they get 3. Awarded once per game. */
-export const POINTS = { majorityCatch: 1, undercoverEscape: 3 };
+/* Points, awarded once per game:
+   - majority catch the Undercover: every majority player +1
+   - Undercover escapes: Undercover +3
+   - quickest clues (lowest average clue time, from the hidden turn timer): +1 */
+export const POINTS = { majorityCatch: 1, undercoverEscape: 3, quickest: 1 };
+
+/* Average clue time per player still in the room, fastest first. */
+export function clueSpeeds(g, players) {
+  return players
+    .map((p) => {
+      const times = g.clues.filter((c) => c.playerId === p.id && typeof c.ms === 'number').map((c) => c.ms);
+      return times.length ? { playerId: p.id, avgMs: Math.round(times.reduce((a, b) => a + b, 0) / times.length) } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.avgMs - b.avgMs);
+}
+
 function settle(room) {
   const g = room.game;
   if (!g || room.screen !== 'results' || g.awarded) return;
   const awarded = {};
+  const add = (id, pts) => { awarded[id] = (awarded[id] || 0) + pts; };
   if (g.outcome === 'majority') {
-    room.players.forEach((p) => { if (p.id !== g.undercoverId) awarded[p.id] = POINTS.majorityCatch; });
+    room.players.forEach((p) => { if (p.id !== g.undercoverId) add(p.id, POINTS.majorityCatch); });
   } else if (room.players.some((p) => p.id === g.undercoverId)) {
-    awarded[g.undercoverId] = POINTS.undercoverEscape;
+    add(g.undercoverId, POINTS.undercoverEscape);
   }
+  const speeds = clueSpeeds(g, room.players);
+  const quickest = speeds.length ? speeds.filter((x) => x.avgMs === speeds[0].avgMs).map((x) => x.playerId) : [];
+  quickest.forEach((id) => add(id, POINTS.quickest));
   for (const [id, pts] of Object.entries(awarded)) room.scores[id] = (room.scores[id] || 0) + pts;
   g.awarded = awarded;
+  g.speeds = speeds;
+  g.quickest = quickest;
 }
 
 function eliminate(room, eliminatedId) {
@@ -158,13 +179,14 @@ function continueWithout(room, id) {
 
   if (room.screen === 'reveal' && room.players.every((p) => g.revealed[p.id])) {
     g.turn = 0; g.round = 1; g.done = {};
+    g.turnStartedAt = Date.now();
     room.screen = 'describe';
   }
   if (room.screen === 'describe') {
     if (idx !== -1 && idx < g.turn) g.turn -= 1;
     if (g.turn >= g.sequence.length) { // they were the last speaker of the round
-      if (g.round === 1) { g.round = 2; g.turn = 0; g.done = {}; } else room.screen = 'discuss';
-    }
+      if (g.round === 1) { g.round = 2; g.turn = 0; g.done = {}; g.turnStartedAt = Date.now() + ROUND2_GRACE_MS; } else room.screen = 'discuss';
+    } else if (idx === g.turn) g.turnStartedAt = Date.now(); // the next speaker's clock starts now
   }
   if (room.screen === 'vote' || room.screen === 'tie') {
     if (g.candidates) g.candidates = g.candidates.filter((x) => x !== id);
@@ -263,6 +285,7 @@ export function hideWord(room, id) {
   g.revealed = { ...g.revealed, [id]: true };
   if (room.players.every((p) => g.revealed[p.id])) {
     g.turn = 0; g.round = 1; g.done = {};
+    g.turnStartedAt = Date.now();
     room.screen = 'describe';
   }
 }
@@ -274,6 +297,8 @@ export function releaseViewing(room, id) {
 
 /* ---------- description rounds ---------- */
 export const CLUE_MAX = 60;
+// The "Second Round" card shows for ~3s; the first speaker's clock starts after it.
+const ROUND2_GRACE_MS = 3000;
 const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
 /* Only the player's own word is checked, so an error can't leak anything about the other word. */
@@ -286,11 +311,13 @@ export function completeTurn(room, id, clue) {
   const text = cleanText(clue, CLUE_MAX);
   if (!text) fail('Type a short clue first.');
   if (saysOwnWord(g, id, text)) fail("Your clue can't contain your word!");
-  g.clues = [...g.clues, { round: g.round, playerId: id, text }];
+  const now = Date.now();
+  const ms = Math.max(0, now - (g.turnStartedAt || now)); // hidden timer: how long this clue took
+  g.clues = [...g.clues, { round: g.round, playerId: id, text, ms }];
   const done = { ...g.done, [id]: true };
   const next = g.turn + 1;
-  if (next < g.sequence.length) { g.done = done; g.turn = next; return; }
-  if (g.round === 1) { g.done = {}; g.turn = 0; g.round = 2; return; }
+  if (next < g.sequence.length) { g.done = done; g.turn = next; g.turnStartedAt = now; return; }
+  if (g.round === 1) { g.done = {}; g.turn = 0; g.round = 2; g.turnStartedAt = now + ROUND2_GRACE_MS; return; }
   g.done = done; g.turn = next;
   room.screen = 'discuss';
 }
@@ -407,6 +434,8 @@ export function viewFor(room, pid) {
         outcome: g.outcome,
         votes: g.votes,
         awarded: g.awarded || {},
+        speeds: g.speeds || [],
+        quickest: g.quickest || [],
       } : null,
     };
   }

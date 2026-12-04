@@ -4,7 +4,7 @@ import RoundTransition from '../components/RoundTransition.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 
 export default function Describe({ ctx }) {
-  const { g, me, accent, act, error, busy, nameOf, avatarOf, cluesOf } = ctx;
+  const { g, me, accent, act, error, busy, nameOf, avatarOf, cluesOf, labelOf } = ctx;
   const [peek, setPeek] = useState(false);
   const [clue, setClue] = useState('');
   // Play the "Second Round" transition when round 1 ends while this screen is open
@@ -51,7 +51,7 @@ export default function Describe({ ctx }) {
               <div className="num">{i + 1}</div>
               <Avatar config={avatarOf(id)} size={30} label={nameOf(id) + "'s avatar"} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="ellipsis" style={{ fontWeight: 800, fontSize: 15 }}>{nameOf(id)}{id === me.id ? ' (you)' : ''}</div>
+                <div className="ellipsis" style={{ fontWeight: 800, fontSize: 15 }}>{labelOf(id)}</div>
                 <ClueLine clues={cluesOf(id)} style={{ opacity: 0.85, marginTop: 2 }} />
               </div>
               <div style={{ fontWeight: 700, fontSize: 12, flex: 'none' }}>{g.done[id] ? 'Done ✓' : now ? 'Speaking' : 'Waiting'}</div>

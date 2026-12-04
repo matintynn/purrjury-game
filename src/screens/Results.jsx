@@ -24,21 +24,24 @@ export default function Results({ ctx, onLeave }) {
         </p>
       </div>
 
-      <div className="stack" style={{ gap: 12 }}>
+      <div className="stack" style={{ gap: 14 }}>
         <div className="stack" style={{ gap: 6 }}>
-          <div className="hand muted" style={{ fontSize: 20, textAlign: 'center' }}>the majority word</div>
-          <div className="paper" style={{ transform: 'rotate(1.5deg)' }}><div className="hand" style={{ fontSize: 36, fontWeight: 700 }}>{r.majority}</div></div>
+          <div className="hand muted word-label">the majority word</div>
+          <div className="paper" style={{ transform: 'rotate(1.5deg)' }}><div className="hand" style={{ fontSize: 44, fontWeight: 700, lineHeight: 1.1 }}>{r.majority}</div></div>
         </div>
         <div className="stack" style={{ gap: 6 }}>
-          <div className="hand muted" style={{ fontSize: 20, textAlign: 'center' }}>the undercover word</div>
-          <div className="paper" style={{ transform: 'rotate(-2deg)' }}><div className="hand" style={{ fontSize: 36, fontWeight: 700 }}>{r.undercover}</div></div>
+          <div className="hand word-label" style={{ color: 'var(--accent)' }}>the undercover word</div>
+          <div className="paper paper-undercover" style={{ transform: 'rotate(-2deg)' }}>
+            <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+              <Avatar config={avatarOf(r.undercoverId)} size={64} label={undercoverName + "'s avatar"} />
+              <div style={{ fontWeight: 800, fontSize: 15 }}>{ctx.labelOf(r.undercoverId)} · the Undercover</div>
+              <div className="hand" style={{ fontSize: 44, fontWeight: 700, lineHeight: 1.1 }}>{r.undercover}</div>
+            </div>
+          </div>
         </div>
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <Avatar config={avatarOf(r.undercoverId)} size={64} label={undercoverName + "'s avatar"} />
       </div>
       <div className="muted" style={{ textAlign: 'center', fontSize: 13 }}>
-        Category: <b style={{ color: 'var(--cream)' }}>{r.category}</b> · Undercover: <b style={{ color: 'var(--cream)' }}>{undercoverName}</b>
+        Category: <b style={{ color: 'var(--cream)' }}>{r.category}</b>
       </div>
 
       <div className="card stack" style={{ gap: 8 }}>
@@ -49,7 +52,7 @@ export default function Results({ ctx, onLeave }) {
             <div key={p.id} className="row" style={{ background: 'var(--chip-idle)', padding: '8px 10px', fontSize: 13, alignItems: 'flex-start' }}>
               <Avatar config={p.avatar} size={30} label={p.name + "'s avatar"} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 800 }}>{p.name}{p.id === r.undercoverId ? '  (undercover)' : ''}</div>
+                <div style={{ fontWeight: 800 }}>{ctx.labelOf(p.id)}{p.id === r.undercoverId ? '  (undercover)' : ''}</div>
                 <ClueLine clues={cluesOf(p.id)} style={{ marginTop: 3 }} />
                 <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>Voted by: {voters.length ? voters.join(', ') : 'nobody'}</div>
               </div>
@@ -59,7 +62,7 @@ export default function Results({ ctx, onLeave }) {
         })}
       </div>
 
-      <Leaderboard ctx={ctx} awarded={r.awarded} />
+      <Leaderboard ctx={ctx} awarded={r.awarded} speeds={r.speeds} quickest={r.quickest} />
 
       {view.notice && <div role="status" className="pill" style={{ textTransform: 'none', textAlign: 'center', color: 'var(--yellow)' }}>{view.notice}</div>}
       {error && <div role="alert" className="error">{error}</div>}

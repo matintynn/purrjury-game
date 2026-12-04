@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar.jsx';
-import { send as sendToServer } from '../socket.js';
+import { socket, send as sendToServer } from '../socket.js';
+
+const TYPING_SHOW_MS = 3000;  // how long "Bo is typing…" stays after the last keystroke
+const TYPING_SEND_MS = 1500;  // send at most one typing ping this often
 
 /* Discussion chat, so players who aren't in the room can join the debate. */
-export default function Chat({ ctx }) {
+export default function Chat({ ctx, prominent = false }) {
   const { g, me, nameOf, avatarOf } = ctx;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState('');
+  const [typing, setTyping] = useState({}); // playerId -> time last seen typing
   const listRef = useRef(null);
+  const lastPing = useRef(0);
   const messages = g.chat || [];
 
   useEffect(() => {
@@ -16,23 +21,67 @@ export default function Chat({ ctx }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
+  // Someone else typing: remember when, and forget them a few seconds later.
+  useEffect(() => {
+    const onTyping = ({ playerId } = {}) => {
+      if (!playerId || playerId === me.id) return;
+      setTyping((t) => ({ ...t, [playerId]: Date.now() }));
+    };
+    socket.on('chat:typing', onTyping);
+    const tick = setInterval(() => {
+      setTyping((t) => {
+        const now = Date.now();
+        const kept = Object.fromEntries(Object.entries(t).filter(([, at]) => now - at < TYPING_SHOW_MS));
+        return Object.keys(kept).length === Object.keys(t).length ? t : kept;
+      });
+    }, 500);
+    return () => { socket.off('chat:typing', onTyping); clearInterval(tick); };
+  }, [me.id]);
+
+  // A message from someone ends their typing state.
+  const lastMsg = messages[messages.length - 1];
+  useEffect(() => {
+    if (!lastMsg) return;
+    setTyping((t) => {
+      if (!(lastMsg.playerId in t)) return t;
+      const { [lastMsg.playerId]: _gone, ...rest } = t;
+      return rest;
+    });
+  }, [lastMsg && lastMsg.id]);
+
+  const onChange = (e) => {
+    setText(e.target.value);
+    setErr('');
+    const now = Date.now();
+    if (e.target.value.trim() && now - lastPing.current > TYPING_SEND_MS) {
+      lastPing.current = now;
+      socket.emit('chat:typing');
+    }
+  };
+
   const send = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
     setSending(true);
     const res = (await sendToServer('chat:send', { text })) || {};
     setSending(false);
-    if (res.error) setErr(res.error); else { setText(''); setErr(''); }
+    if (res.error) setErr(res.error); else { setText(''); setErr(''); lastPing.current = 0; }
   };
 
+  const typers = Object.keys(typing).map(nameOf);
+  const typingText = typers.length === 0 ? ''
+    : typers.length === 1 ? typers[0] + ' is typing…'
+    : typers.length === 2 ? typers[0] + ' and ' + typers[1] + ' are typing…'
+    : typers.length + ' people are typing…';
+
   return (
-    <div className="card stack" style={{ gap: 10, padding: '14px 12px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ fontWeight: 800, fontSize: 15 }}>Chat</div>
-        <div className="caption">for anyone not in the room</div>
+    <div className={'card stack' + (prominent ? ' chat-prominent' : '')} style={{ gap: 10, padding: '14px 12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <div style={{ fontWeight: 800, fontSize: prominent ? 21 : 15 }}>💬 Chat</div>
+        <div className="caption">{messages.length ? messages.length + ' message' + (messages.length === 1 ? '' : 's') : 'for everyone, near or far'}</div>
       </div>
       <div ref={listRef} className="stack" aria-live="polite"
-        style={{ gap: 8, maxHeight: 260, overflowY: 'auto', padding: '2px 2px 4px' }}>
+        style={{ gap: 8, maxHeight: prominent ? 'min(52vh, 420px)' : 260, minHeight: prominent ? 140 : 0, overflowY: 'auto', padding: '2px 2px 4px' }}>
         {messages.length === 0 && <div className="muted" style={{ fontSize: 13 }}>No messages yet. Who sounded off?</div>}
         {messages.map((m) => {
           const mine = m.playerId === me.id;
@@ -50,8 +99,11 @@ export default function Chat({ ctx }) {
           );
         })}
       </div>
+      <div className="typing-line" aria-live="polite">
+        {typingText && <><span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>{typingText}</>}
+      </div>
       <form onSubmit={send} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <input aria-label="Chat message" value={text} onChange={(e) => { setText(e.target.value); setErr(''); }}
+        <input aria-label="Chat message" value={text} onChange={onChange}
           maxLength={140} autoComplete="off" placeholder="Say something…" style={{ flex: 1, minWidth: 0 }} />
         <button type="submit" className="btn-secondary" disabled={sending || !text.trim()}
           style={{ background: 'var(--teal)', flex: 'none' }}>Send</button>

@@ -78,6 +78,8 @@ export default function App() {
       view, players, me, g: view.game, accent: ACCENT, busy, act, error, setError,
       isHost: !!(me && me.host),
       nameOf: (id) => (find(id) ? find(id).name : '?'),
+      // Name for list rows next to an avatar: your own row says "Me" so you can spot yourself.
+      labelOf: (id) => (id === view.me ? 'Me' : find(id) ? find(id).name : '?'),
       avatarOf: (id) => (find(id) ? find(id).avatar : DEFAULT_AVATAR),
       // Typed clues, in round order, so remote players can follow along.
       cluesOf: (id) => ((view.game && view.game.clues) || []).filter((c) => c.playerId === id).map((c) => c.text),

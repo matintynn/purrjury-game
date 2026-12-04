@@ -84,6 +84,7 @@ async function playToVote(players, start = true) {
   ok('two describe rounds → discuss');
   for (const p of players) assert.equal(p.state.game.clues.length, players.length * 2);
   ok('each turn needs a clue (not empty, not your own word); every phone sees all clues');
+  assert.ok(host.state.game.clues.every((c) => Number.isFinite(c.ms) && c.ms >= 0));
   if (!chatTested) {
     chatTested = true;
     const [p0, p1] = players;
@@ -188,9 +189,15 @@ try {
     const expect = {};
     if (r.outcome === 'majority') players.forEach((p) => { if (id(p) !== uc) expect[id(p)] = 1; });
     else expect[uc] = 3;
+    // Hidden clue timer: speeds sorted fastest first, the quickest player(s) get +1.
+    assert.equal(r.speeds.length, players.length);
+    for (let i = 1; i < r.speeds.length; i++) assert.ok(r.speeds[i - 1].avgMs <= r.speeds[i].avgMs);
+    assert.ok(r.quickest.length >= 1 && r.quickest.includes(r.speeds[0].playerId));
+    assert.ok(r.quickest.every((q) => r.speeds.find((s) => s.playerId === q).avgMs === r.speeds[0].avgMs));
+    r.quickest.forEach((q) => { expect[q] = (expect[q] || 0) + 1; });
     assert.deepEqual(r.awarded, expect);
     for (const p of players) assert.equal(a.state.scores[id(p)] || 0, expect[id(p)] || 0);
-    ok('scores: catch the Undercover +1 each, Undercover escapes +3');
+    ok('scores: catch the Undercover +1 each, Undercover escapes +3, quickest clues +1 (timed on the server)');
   }
   assert.equal(r.eliminatedId, id(b));
   assert.equal(r.outcome, r.undercoverId === id(b) ? 'majority' : 'undercover');

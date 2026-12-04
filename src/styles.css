@@ -54,7 +54,20 @@ body {
 }
 .page { width: 100%; margin: 0 auto; }
 .home-cards { display: flex; flex-direction: column; gap: 14px; }
-.picker-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.picker-grid {
+  /* As many columns as fit at >= 84px each: 3 on a normal phone, 2 or 1 on very narrow screens. */
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 14px 10px; align-items: start;
+}
+.picker-item {
+  position: relative; display: block; width: 100%; max-width: 116px; justify-self: center;
+  padding: 4px; border-radius: 50%; background: transparent; border: 3px solid transparent; line-height: 0;
+}
+.picker-item img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 50%; }
+.picker-label {
+  position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); max-width: 110%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4;
+  font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+}
 .home-title { font-size: 44px; letter-spacing: -1px; }
 .home-eyebrow { font-size: 24px; }
 .home-lede { font-size: 16px; }
@@ -63,7 +76,7 @@ body {
   .scr { padding: 40px 20px 48px; }
   .page { max-width: 760px; }
   .home-cards { flex-direction: row; gap: 18px; }
-  .picker-grid { grid-template-columns: repeat(6, 1fr); gap: 18px; padding: 20px 28px; }
+  .picker-grid { grid-template-columns: repeat(6, 1fr); gap: 20px 18px; padding: 20px 28px; }
   .home-cards > .card { flex: 1 1 280px; display: flex; flex-direction: column; justify-content: flex-start; }
   .home-title { font-size: 64px; letter-spacing: -1.5px; }
   .home-eyebrow { font-size: 30px; }
@@ -261,3 +274,24 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
   .fade, .bob, .paper { animation: none; }
   .round-overlay, .candy-badge, .round-eyebrow, .round-sub, .round-paws > * { animation: none; opacity: 1; }
 }
+
+/* Discussion: prominent chat, typing line, collapsible clues */
+.chat-prominent { border: 2px solid var(--accent); box-shadow: 0 0 0 4px rgba(255, 107, 91, 0.12); }
+.typing-line { min-height: 18px; font-size: 12px; font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.typing-dots { display: inline-flex; gap: 3px; }
+.typing-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); animation: typingDot 1s infinite ease-in-out; }
+.typing-dots i:nth-child(2) { animation-delay: 0.15s; }
+.typing-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typingDot { 0%, 80%, 100% { opacity: 0.3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.clues-toggle {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px;
+  background: transparent; border: 0; color: var(--cream); font: inherit; font-weight: 800; font-size: 15px;
+  text-align: left; padding: 0 4px; cursor: pointer;
+}
+.clues-caret { font-size: 18px; transition: transform 0.2s ease; }
+
+/* Results: the undercover word gets its own colour so it stands out at a glance */
+.paper-undercover { --paper: #ffd9d2; --paper-ink: #8a1c12; }
+.paper-undercover::before { background: repeating-linear-gradient(35deg, rgba(160,40,30,.07) 0 2px, transparent 2px 9px); }
+.word-label { font-size: 26px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .typing-dots i { animation: none; opacity: 0.7; } }

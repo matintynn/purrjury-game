@@ -151,6 +151,18 @@ io.on('connection', (socket) => {
   act('word:hide', (room, pid) => G.hideWord(room, pid));
   act('turn:done', (room, pid, { clue }) => G.completeTurn(room, pid, clue));
   act('chat:send', (room, pid, { text }) => G.sendChat(room, pid, text));
+
+  // "Bo is typing…": passed straight to the other players, never stored.
+  socket.on('chat:typing', () => {
+    const sess = sessions.get(token);
+    const room = sess && rooms.get(sess.code);
+    if (!room || !['discuss', 'vote', 'tie'].includes(room.screen)) return;
+    for (const p of room.players) {
+      if (p.id === sess.playerId) continue;
+      const s = sockets.get(p.id);
+      if (s) s.emit('chat:typing', { playerId: sess.playerId });
+    }
+  });
   act('vote:open', (room, pid) => G.startVote(room, pid));
   act('vote:tie', (room, pid) => G.startTieVote(room, pid));
   act('vote:lock', (room, pid, { targetId }) => G.lockVote(room, pid, targetId));

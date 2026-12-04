@@ -55,11 +55,10 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
             <div key={p.id} className="row" style={{ background: 'var(--chip-idle)', padding: 8, gap: 8, border: '2px solid ' + (p.ready ? 'var(--teal)' : 'transparent') }}>
               <Avatar config={p.avatar} size={40} label={p.name + "'s avatar"} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="ellipsis" style={{ fontWeight: 800, fontSize: 16 }}>{p.name}</div>
-                {(p.host || mine || note) && (
+                <div className="ellipsis" style={{ fontWeight: 800, fontSize: 16 }}>{mine ? 'Me' : p.name}</div>
+                {(p.host || note) && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 3 }}>
                     {p.host && <span className="tag" style={{ background: accent }}>👑 Host</span>}
-                    {mine && <span className="tag" style={{ background: 'var(--violet)' }}>You</span>}
                     {note && <span style={{ fontSize: 11, color: 'var(--faint)' }}>{note}</span>}
                   </div>
                 )}

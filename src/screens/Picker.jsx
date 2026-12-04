@@ -45,17 +45,16 @@ export default function Picker({ ctx, onDone }) {
           const sel = p.id === mine;
           return (
             <button key={p.id} role="radio" aria-checked={sel} disabled={taken || busy}
-              aria-label={p.name + (taken ? ', taken by ' + takenBy[p.id] : '')}
-              onClick={() => pick(p.id)}
+              aria-label={p.name + (sel ? ', me' : taken ? ', taken by ' + takenBy[p.id] : '')}
+              onClick={() => pick(p.id)} className="picker-item"
               style={{
-                position: 'relative', padding: 4, borderRadius: '50%', aspectRatio: '1', background: 'transparent',
-                border: '3px solid ' + (sel ? accent : 'transparent'),
+                borderColor: sel ? accent : 'transparent',
                 opacity: taken ? 0.35 : pending === p.id ? 0.7 : 1,
                 filter: taken ? 'grayscale(1)' : 'none',
               }}>
-              <img src={presetSrc(p.id)} alt="" draggable={false} style={{ width: '100%', height: '100%', display: 'block', borderRadius: '50%' }} />
-              {sel && <span aria-hidden="true" style={{ position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: '50%', background: accent, color: 'var(--ink)', fontWeight: 800, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid var(--cream)' }}>✓</span>}
-              {taken && <span style={{ position: 'absolute', left: '50%', bottom: -4, transform: 'translateX(-50%)', maxWidth: '110%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: 'var(--chip-idle)', color: 'var(--cream)', fontSize: 10, fontWeight: 800, padding: '2px 6px', borderRadius: 999 }}>{takenBy[p.id]}</span>}
+              <img src={presetSrc(p.id)} alt="" draggable={false} />
+              {sel && <span className="picker-label" style={{ background: accent, color: 'var(--ink)' }}>✓ Me</span>}
+              {taken && <span className="picker-label" style={{ background: 'var(--chip-idle)', color: 'var(--cream)' }}>{takenBy[p.id]}</span>}
             </button>
           );
         })}
