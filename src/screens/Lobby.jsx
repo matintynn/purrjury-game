@@ -16,16 +16,30 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
 
   // Invite link opens the Join screen with the code filled in.
   const inviteUrl = location.origin + '/?room=' + view.room.code;
+  const canShare = typeof navigator !== 'undefined' && !!navigator.share;
+
+  // Copy that also works where the Clipboard API is blocked (plain http on a home network, older phones).
+  const copyText = async (value) => {
+    try { await navigator.clipboard.writeText(value); return true; } catch { /* fall back below */ }
+    const ta = document.createElement('textarea');
+    ta.value = value; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let done = false;
+    try { done = document.execCommand('copy'); } catch { done = false; }
+    ta.remove();
+    return done;
+  };
+  const copy = async (what) => {
+    const ok = await copyText(what === 'link' ? inviteUrl : view.room.code);
+    if (!ok) { setError('Copy was blocked here. Read the code out loud!'); return; }
+    setCopied(what);
+    setTimeout(() => setCopied((c) => (c === what ? false : c)), 1600);
+  };
   const shareInvite = async () => {
     const text = 'Join my PURRJURY game "' + view.room.name + '" (room ' + view.room.code + ')';
-    if (navigator.share) {
-      try { await navigator.share({ title: 'PURRJURY', text, url: inviteUrl }); return; }
-      catch (e) { if (e && e.name === 'AbortError') return; } // closed the share sheet
-    }
-    if (!navigator.clipboard) { setError('Sharing is not available here. Read the code out loud!'); return; }
-    navigator.clipboard.writeText(inviteUrl)
-      .then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); })
-      .catch(() => setError('Copy was blocked here. Read the code out loud!'));
+    try { await navigator.share({ title: 'PURRJURY', text, url: inviteUrl }); }
+    catch (e) { if (!e || e.name !== 'AbortError') copy('link'); }
   };
 
   return (
@@ -35,9 +49,12 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
         <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em' }}>Room code</div>
         <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: '.12em', lineHeight: 1.1 }}>{view.room.code}</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <button onClick={shareInvite} className="btn-secondary">{copied ? 'Link copied!' : 'Share invite'}</button>
-          <button onClick={onEditAvatar} className="btn-secondary">Edit my character</button>
+          <button onClick={() => copy('link')} className="btn-secondary" style={{ background: 'var(--teal)' }}>{copied === 'link' ? 'Link copied ✓' : 'Copy link'}</button>
+          <button onClick={() => copy('code')} className="btn-secondary" style={{ background: 'var(--yellow)' }}>{copied === 'code' ? 'Code copied ✓' : 'Copy code'}</button>
+          {canShare && <button onClick={shareInvite} className="btn-secondary">Share…</button>}
         </div>
+        <div className="caption" style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{inviteUrl}</div>
+        <button onClick={onEditAvatar} className="btn-secondary" style={{ background: 'var(--chip-idle)', color: 'var(--cream)' }}>Edit my character</button>
       </div>
 
       {view.notice && <div role="status" className="pill" style={{ textTransform: 'none', textAlign: 'center', color: 'var(--yellow)' }}>{view.notice}</div>}
