@@ -19,7 +19,7 @@ import FloatingChat from './components/FloatingChat.jsx';
 import LastChance from './screens/LastChance.jsx';
 import Setup from './screens/Setup.jsx';
 import VoteReveal from './components/VoteReveal.jsx';
-import SoundToggle from './components/SoundToggle.jsx';
+import SettingsMenu from './components/SettingsMenu.jsx';
 import { play } from './sound.js';
 
 const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
@@ -188,7 +188,7 @@ export default function App() {
                   Room <span style={{ letterSpacing: '.1em', color: ACCENT }}>{view.room.code}</span>
                 </div>
               ) : <span style={{ display: 'inline-flex', gap: 2 }}><Whiskers width={26} /><Whiskers width={26} flip /></span>}
-              <SoundToggle />
+              <SettingsMenu ctx={ctx && ctx.me ? ctx : null} onEditRoom={() => setSetupOpen(true)} />
             </div>
           </div>
           {view !== undefined && !online && (

@@ -128,7 +128,7 @@ export function WordsStep({ ctx, err, setErr }) {
 }
 
 /* Step 3: sound effects on this phone. */
-export function SoundStep() {
+export function SoundStep({ hint = true }) {
   const [on, setOn] = useState(soundOn());
   const [vol, setVol] = useState(Math.round(getVolume() * 100));
   useEffect(() => onSoundChange(setOn), []);
@@ -157,7 +157,7 @@ export function SoundStep() {
           🎺 Test sound
         </button>
       </div>
-      <div className="caption center">Just for your phone. Everyone can switch sounds with the 🔊 button at the top.</div>
+      {hint && <div className="caption center">Just for your phone. You can change this any time with the ⚙️ button at the top.</div>}
     </div>
   );
 }
@@ -173,7 +173,7 @@ export function SettingsSummary({ ctx, onEdit }) {
     <div className="card stack" style={{ gap: 10, padding: '14px 12px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontWeight: 800, fontSize: 17 }}>Game settings</div>
-        {isHost && <button type="button" className="btn-secondary" onClick={onEdit} style={{ background: 'var(--yellow)', flex: 'none' }}>⚙️ Edit settings</button>}
+        {isHost && onEdit && <button type="button" className="btn-secondary" onClick={onEdit} style={{ background: 'var(--yellow)', flex: 'none' }}>⚙️ Edit settings</button>}
       </div>
       <div className="pack-summary">
         <span className="chip">👥 Up to {max} players</span>
