@@ -1,5 +1,4 @@
 import Avatar from '../components/Avatar.jsx';
-import Chat from '../components/Chat.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 
 const votesText = (n = 0) => n + (n === 1 ? ' vote' : ' votes');
@@ -29,7 +28,6 @@ export default function Tie({ ctx }) {
         : <div className="muted" style={{ fontSize: 14 }}>Waiting for the Room Master to open the tie-breaker…</div>}
       {error && <div role="alert" className="error">{error}</div>}
     </div>
-    <Chat ctx={ctx} />
     </div>
   );
 }

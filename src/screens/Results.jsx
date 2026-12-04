@@ -1,6 +1,5 @@
 import Avatar from '../components/Avatar.jsx';
 import Leaderboard from '../components/Leaderboard.jsx';
-import FloatingChat from '../components/FloatingChat.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 
 const votesText = (n = 0) => n + (n === 1 ? ' vote' : ' votes');
@@ -23,6 +22,22 @@ export default function Results({ ctx, onLeave }) {
             ? eliminatedName + ' was the undercover. Nice catch!'
             : eliminatedName + ' was innocent. ' + undercoverName + ' hid in plain sight.'}
         </p>
+      </div>
+
+
+      {/* next steps right under the verdict, so nobody has to scroll */}
+      <div className="card stack" style={{ gap: 10, padding: '14px 12px' }}>
+        {view.notice && <div role="status" className="pill" style={{ textTransform: 'none', textAlign: 'center', color: 'var(--yellow)' }}>{view.notice}</div>}
+        {isHost ? (
+          <button onClick={() => act('game:again')} disabled={busy} className="btn" style={{ background: accent }}>Play again in this room</button>
+        ) : (
+          <div className="muted" style={{ fontSize: 14, textAlign: 'center' }}>Waiting for the Room Master to choose the next step…</div>
+        )}
+        <div className="results-actions">
+          {isHost && <button onClick={() => act('game:lobby')} disabled={busy} className="btn-secondary" style={{ background: 'var(--violet)' }}>Return to lobby</button>}
+          <button onClick={onLeave} className="btn-secondary">Leave room</button>
+        </div>
+        {error && <div role="alert" className="error">{error}</div>}
       </div>
 
       <div className="stack" style={{ gap: 14 }}>
@@ -65,20 +80,6 @@ export default function Results({ ctx, onLeave }) {
         })}
       </div>
 
-      {view.notice && <div role="status" className="pill" style={{ textTransform: 'none', textAlign: 'center', color: 'var(--yellow)' }}>{view.notice}</div>}
-      {error && <div role="alert" className="error">{error}</div>}
-
-      {isHost ? (
-        <div className="stack" style={{ gap: 8 }}>
-          <button onClick={() => act('game:again')} disabled={busy} className="btn" style={{ background: accent }}>Play again in this room</button>
-          <button onClick={() => act('game:lobby')} disabled={busy} className="btn-secondary" style={{ background: 'var(--cream)', alignSelf: 'center' }}>Return to lobby</button>
-        </div>
-      ) : (
-        <div className="muted" style={{ fontSize: 14, textAlign: 'center' }}>Waiting for the Room Master to choose the next step…</div>
-      )}
-      <button onClick={onLeave} className="btn-secondary" style={{ alignSelf: 'center' }}>Leave room</button>
-      <div style={{ height: 64 }} aria-hidden="true" />
-      <FloatingChat ctx={ctx} />
     </div>
   );
 }

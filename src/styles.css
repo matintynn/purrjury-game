@@ -439,3 +439,28 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 @media (min-width: 768px) { .float-chat-panel { left: auto; right: 24px; transform: none; } }
 @keyframes floatUp { from { opacity: 0; translate: 0 20px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .float-chat-panel { animation: none; } }
+
+/* Results: next-step buttons side by side */
+.results-actions { display: flex; gap: 8px; justify-content: center; }
+.results-actions > button { flex: 1 1 0; max-width: 220px; }
+
+/* Floating chat everywhere in the game */
+:root { --chat-h: clamp(260px, 40vh, 440px); }
+.float-chat-spacer { height: 84px; }
+.float-chat-spacer.open { height: calc(var(--chat-h) + 24px); }
+.float-chat-panel { height: var(--chat-h); }
+.float-chat-btn { display: inline-flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); }
+.float-chat-typing {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px; text-shadow: none; color: var(--ink);
+  background: rgba(255, 255, 255, 0.85); border-radius: 999px; padding: 3px 10px; max-width: 46vw;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.float-chat-typing .typing-dots i { background: var(--ink); }
+
+/* Wide screens: the open chat docks beside the game as a tall side panel instead of covering it.
+   The page shifts left so the two sit side by side. */
+@media (min-width: 1180px) {
+  .float-chat-panel { width: 360px; right: 24px; left: auto; transform: none; top: 24px; bottom: 24px; height: auto; }
+  body:has(.float-chat-panel) .page { margin-left: max(24px, calc((100vw - 760px - 384px) / 2)); margin-right: auto; }
+  .float-chat-spacer.open { height: 24px; }
+}

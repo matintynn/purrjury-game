@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import RoundTransition from '../components/RoundTransition.jsx';
 import { ClueLine } from '../components/Clues.jsx';
-import Chat from '../components/Chat.jsx';
 import { NudgeButton } from '../components/Nudge.jsx';
 
 export default function Describe({ ctx }) {
@@ -78,7 +77,6 @@ export default function Describe({ ctx }) {
         {peek && <div className="paper"><div className="hand" style={{ fontSize: 36, fontWeight: 700 }}>{g.myWord}</div></div>}
       </div>
 
-      <Chat ctx={ctx} emptyText="No messages yet. Don't give your word away!" />
     </div>
   );
 }

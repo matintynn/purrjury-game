@@ -15,6 +15,9 @@ import Tie from './screens/Tie.jsx';
 import Results from './screens/Results.jsx';
 import Offline from './components/Offline.jsx';
 import { NudgeAlert } from './components/Nudge.jsx';
+import FloatingChat from './components/FloatingChat.jsx';
+
+const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'results'];
 
 export const ACCENT = '#ff6b5b';
 
@@ -162,6 +165,7 @@ export default function App() {
             </div>
           )}
           {body}
+          {ctx && ctx.g && CHAT_SCREENS.includes(view.screen) && <FloatingChat key={view.room.code} ctx={ctx} screen={view.screen} />}
         </div>
       </main>
       {ctx && <NudgeAlert nameOf={ctx.nameOf} />}

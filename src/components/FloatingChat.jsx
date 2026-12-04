@@ -1,37 +1,55 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Chat from './Chat.jsx';
+import Chat, { useTyping } from './Chat.jsx';
 
-/* A chat bubble in the corner; tap to open the chat over the bottom of the screen. */
-export default function FloatingChat({ ctx }) {
-  const [open, setOpen] = useState(false);
+const EMPTY_TEXT = {
+  reveal: 'No messages yet. Waiting on someone? Give them a nudge.',
+  describe: "No messages yet. Don't give your word away!",
+  discuss: 'No messages yet. Who sounded off?',
+  vote: 'No messages yet. Who are you voting for?',
+  tie: "It's a tie! Make your case.",
+  results: 'No messages yet. GG? Rematch?',
+};
+
+/* The game chat, floating over the bottom of the screen. Open by default; closes to a bubble
+   that still shows new messages and who is typing. */
+export default function FloatingChat({ ctx, screen }) {
+  const [open, setOpen] = useState(true);
+  const typingText = useTyping(ctx);
   const count = (ctx.g.chat || []).filter((m) => m.kind !== 'nudge' && m.playerId !== ctx.me.id).length;
   const seen = useRef(count);
-  if (open) seen.current = count;
+  if (open || count < seen.current) seen.current = count; // new game resets the chat
   const unread = Math.max(0, count - seen.current);
+
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.target.closest?.('input')) setOpen(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  // Rendered into <body> so the screen's slide-in animation can't move it.
-  return createPortal(
+  return (
     <>
-      {open && (
-        <div className="float-chat-panel" role="dialog" aria-label="Chat">
-          <Chat ctx={ctx} fill onClose={() => setOpen(false)} emptyText="No messages yet. GG? Rematch?" />
-        </div>
+      {/* room at the bottom of the page so the chat never hides the last buttons */}
+      <div className={open ? 'float-chat-spacer open' : 'float-chat-spacer'} aria-hidden="true" />
+      {createPortal(
+        open ? (
+          <div className="float-chat-panel" role="dialog" aria-label="Chat">
+            <Chat ctx={ctx} fill typingText={typingText} onClose={() => setOpen(false)} emptyText={EMPTY_TEXT[screen] || EMPTY_TEXT.discuss} />
+          </div>
+        ) : (
+          <button type="button" className="float-chat-btn btn-secondary" onClick={() => setOpen(true)}
+            aria-label={'Open chat' + (unread ? ', ' + unread + ' new' : '') + (typingText ? ', ' + typingText : '')}
+            style={{ background: 'var(--teal)' }}>
+            <span>💬 Chat</span>
+            {typingText && (
+              <span className="float-chat-typing"><span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>{typingText}</span>
+            )}
+            {unread > 0 && <span className="float-chat-badge">{unread}</span>}
+          </button>
+        ),
+        document.body,
       )}
-      {!open && (
-        <button type="button" className="float-chat-btn btn-secondary" onClick={() => setOpen(true)}
-          aria-label={'Open chat' + (unread ? ', ' + unread + ' new' : '')} style={{ background: 'var(--teal)' }}>
-          💬 Chat
-          {unread > 0 && <span className="float-chat-badge">{unread}</span>}
-        </button>
-      )}
-    </>,
-    document.body,
+    </>
   );
 }

@@ -5,23 +5,12 @@ import { socket, send as sendToServer } from '../socket.js';
 const TYPING_SHOW_MS = 3000;  // how long "Bo is typing…" stays after the last keystroke
 const TYPING_SEND_MS = 1500;  // send at most one typing ping this often
 
-/* Discussion chat, so players who aren't in the room can join the debate. */
-export default function Chat({ ctx, prominent = false, fill = false, onClose, emptyText = 'No messages yet. Who sounded off?' }) {
-  const { g, me, nameOf, avatarOf, labelOf } = ctx;
-  const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
-  const [err, setErr] = useState('');
+/* Who is typing right now ("Bo is typing…"). Lives in the floating chat so it keeps
+   working while the chat is closed. */
+export function useTyping(ctx) {
+  const { g, me, nameOf } = ctx;
   const [typing, setTyping] = useState({}); // playerId -> time last seen typing
-  const listRef = useRef(null);
-  const lastPing = useRef(0);
   const messages = g.chat || [];
-
-  useEffect(() => {
-    const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length]);
-
-  // Someone else typing: remember when, and forget them a few seconds later.
   useEffect(() => {
     const onTyping = ({ playerId } = {}) => {
       if (!playerId || playerId === me.id) return;
@@ -49,6 +38,28 @@ export default function Chat({ ctx, prominent = false, fill = false, onClose, em
     });
   }, [lastMsg && lastMsg.id]);
 
+  const typers = Object.keys(typing).map(nameOf);
+  return typers.length === 0 ? ''
+    : typers.length === 1 ? typers[0] + ' is typing…'
+    : typers.length === 2 ? typers[0] + ' and ' + typers[1] + ' are typing…'
+    : typers.length + ' people are typing…';
+}
+
+/* Discussion chat, so players who aren't in the room can join the debate. */
+export default function Chat({ ctx, typingText = '', prominent = false, fill = false, onClose, emptyText = 'No messages yet. Who sounded off?' }) {
+  const { g, me, nameOf, avatarOf, labelOf } = ctx;
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [err, setErr] = useState('');
+  const listRef = useRef(null);
+  const lastPing = useRef(0);
+  const messages = g.chat || [];
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages.length]);
+
   const onChange = (e) => {
     setText(e.target.value);
     setErr('');
@@ -68,18 +79,12 @@ export default function Chat({ ctx, prominent = false, fill = false, onClose, em
     if (res.error) setErr(res.error); else { setText(''); setErr(''); lastPing.current = 0; }
   };
 
-  const typers = Object.keys(typing).map(nameOf);
-  const typingText = typers.length === 0 ? ''
-    : typers.length === 1 ? typers[0] + ' is typing…'
-    : typers.length === 2 ? typers[0] + ' and ' + typers[1] + ' are typing…'
-    : typers.length + ' people are typing…';
-
   return (
     <div className={'card stack' + (prominent ? ' chat-prominent' : '') + (fill ? ' chat-fill' : '')} style={{ gap: 10, padding: '14px 12px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontWeight: 800, fontSize: prominent ? 21 : 15 }}>💬 Chat</div>
         <div className="caption">{(() => { const n = messages.filter((m) => m.kind !== 'nudge').length; return n ? n + ' message' + (n === 1 ? '' : 's') : 'for everyone, near or far'; })()}</div>
-        {onClose && <button type="button" onClick={onClose} className="btn-secondary" aria-label="Close chat" style={{ flex: 'none', padding: '6px 14px 8px' }}>✕</button>}
+        {onClose && <button type="button" onClick={onClose} className="btn-secondary" style={{ flex: 'none', padding: '6px 14px 8px' }}>Close</button>}
       </div>
       <div ref={listRef} className="stack" aria-live="polite"
         style={{ gap: 8, maxHeight: fill ? 'none' : prominent ? 'min(52vh, 420px)' : 260, minHeight: prominent ? 140 : 0, flex: fill ? 1 : undefined, overflowY: 'auto', padding: '2px 2px 4px' }}>

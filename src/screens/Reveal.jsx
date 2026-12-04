@@ -1,5 +1,4 @@
 import Avatar from '../components/Avatar.jsx';
-import Chat from '../components/Chat.jsx';
 import { NudgeButton } from '../components/Nudge.jsx';
 
 /* Two cartoon eyes that look around and blink. */
@@ -116,7 +115,6 @@ export default function Reveal({ ctx }) {
         {error && <div role="alert" className="error">{error}</div>}
       </div>
 
-      <Chat ctx={ctx} emptyText="No messages yet. Waiting on someone? Give them a nudge." />
     </div>
   );
 }

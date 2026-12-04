@@ -13,10 +13,7 @@ export default function Leaderboard({ ctx, awarded = {}, speeds = [], quickest =
 
   return (
     <div className="card stack" style={{ gap: 8 }}>
-      <div>
-        <div style={{ fontWeight: 800, fontSize: 15 }}>Leaderboard</div>
-        <div className="caption" style={{ marginTop: 2 }}>Catch the Undercover: +1 each · Undercover escapes: +3 · Quickest clues: +1</div>
-      </div>
+      <div style={{ fontWeight: 800, fontSize: 15 }}>Leaderboard</div>
       {rows.map((p, i) => {
         const gain = awarded[p.id] || 0;
         const first = i === 0;
@@ -38,6 +35,9 @@ export default function Leaderboard({ ctx, awarded = {}, speeds = [], quickest =
           </div>
         );
       })}
+      <div className="caption" style={{ marginTop: 4 }}>
+        How to score: catch the Undercover +1 each · Undercover escapes +3 · quickest clues +1. Times are the average per clue.
+      </div>
     </div>
   );
 }

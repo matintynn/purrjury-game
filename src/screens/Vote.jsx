@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
-import Chat from '../components/Chat.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 
 /* Secret ballot: the pick stays on this phone until it is locked in. */
@@ -50,7 +49,6 @@ export default function Vote({ ctx }) {
       )}
       {error && <div role="alert" className="error">{error}</div>}
     </div>
-    <Chat ctx={ctx} />
     </div>
   );
 }

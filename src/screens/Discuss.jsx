@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
-import Chat from '../components/Chat.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 
 /* Everyone's clues, folded away by default so the chat stays in view with a big room. */
@@ -39,7 +38,6 @@ export default function Discuss({ ctx }) {
           : <div className="muted" style={{ fontSize: 14 }}>Waiting for the Room Master to open voting…</div>}
         {error && <div role="alert" className="error">{error}</div>}
       </div>
-      <Chat ctx={ctx} prominent />
       <CluesPanel ctx={ctx} />
     </div>
   );
