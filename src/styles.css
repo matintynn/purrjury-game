@@ -89,7 +89,7 @@ label { font-weight: 700; font-size: 15px; color: var(--muted); }
   box-shadow: var(--shadow-card); width: 100%; color: var(--cream);
 }
 /* Candy game buttons. Each button sets its own fill with background. */
-.btn, .btn-secondary {
+.btn, .btn-secondary, .candy-badge {
   position: relative;
   isolation: isolate;
   border-radius: 999px;
@@ -120,7 +120,7 @@ label { font-weight: 700; font-size: 15px; color: var(--muted); }
   box-shadow: inset 0 -4px 0 rgba(0,0,0,.22), 0 4px 0 #0e0b1c;
 }
 /* glossy highlight across the top, drawn behind the text */
-.btn::before, .btn-secondary::before {
+.btn::before, .btn-secondary::before, .candy-badge::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -206,6 +206,58 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .logo { font-weight: 800; font-size: 21px; letter-spacing: 0.02em; display: inline-flex; align-items: center; gap: 6px; }
 .whiskers { color: var(--faint); }
 
+/* ---------- round transition ---------- */
+.round-overlay {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 24px; text-align: center; cursor: pointer;
+  background-color: rgba(29, 24, 48, .94);
+  background-image: radial-gradient(var(--bg-dots) 1px, transparent 1px);
+  background-size: 22px 22px;
+  animation: overlayIn .25s ease-out;
+}
+.round-overlay.leaving { animation: overlayOut .35s ease-in forwards; }
+@keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlayOut { to { opacity: 0; transform: scale(1.04); } }
+
+.candy-badge {
+  display: inline-block;
+  padding: 18px 30px 22px;
+  font-size: clamp(28px, 9vw, 44px);
+  white-space: nowrap;
+  line-height: 1;
+  background: var(--accent);
+  box-shadow: inset 0 -8px 0 rgba(0,0,0,.2), 0 8px 0 #0e0b1c;
+  text-shadow:
+    0 3px 0 #1d1830, 3px 0 0 #1d1830, -3px 0 0 #1d1830, 0 -2px 0 #1d1830,
+    2px 2px 0 #1d1830, -2px 2px 0 #1d1830, 2px -2px 0 #1d1830, -2px -2px 0 #1d1830;
+  cursor: inherit;
+  animation: badgePop .7s cubic-bezier(.2, 1.5, .4, 1) .1s both, badgeWiggle 1.6s ease-in-out .9s infinite;
+}
+@keyframes badgePop {
+  0% { transform: scale(.2) rotate(-12deg); opacity: 0; }
+  70% { transform: scale(1.08) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-2deg); }
+}
+@keyframes badgeWiggle {
+  0%, 100% { transform: rotate(-2deg) translateY(0); }
+  50% { transform: rotate(2deg) translateY(-6px); }
+}
+.round-eyebrow { font-family: var(--script); font-size: 28px; color: var(--yellow); animation: fadeUp .4s ease-out both; }
+.round-sub { color: var(--muted); font-size: 16px; animation: fadeUp .4s ease-out .5s both; }
+.round-paws { display: flex; gap: 14px; }
+.round-paws > * { opacity: 0; animation: pawStep .3s ease-out both; }
+.round-paws > :nth-child(1) { animation-delay: .7s; }
+.round-paws > :nth-child(2) { animation-delay: .9s; }
+.round-paws > :nth-child(3) { animation-delay: 1.1s; }
+.round-paws > :nth-child(4) { animation-delay: 1.3s; }
+@keyframes pawStep { from { opacity: 0; transform: translateY(8px) scale(.6); } to { opacity: 1; transform: none; } }
+@media (min-width: 768px) {
+  .candy-badge { font-size: 64px; padding: 22px 46px 28px; }
+  .round-eyebrow { font-size: 34px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fade, .bob, .paper { animation: none; }
+  .round-overlay, .candy-badge, .round-eyebrow, .round-sub, .round-paws > * { animation: none; opacity: 1; }
 }

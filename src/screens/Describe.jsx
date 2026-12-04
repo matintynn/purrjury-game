@@ -1,11 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import RoundTransition from '../components/RoundTransition.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 
 export default function Describe({ ctx }) {
   const { g, me, accent, act, error, busy, nameOf, avatarOf, cluesOf } = ctx;
   const [peek, setPeek] = useState(false);
   const [clue, setClue] = useState('');
+  // Play the "Second Round" transition when round 1 ends while this screen is open
+  // (not when someone reconnects in the middle of round 2).
+  const [showRound2, setShowRound2] = useState(false);
+  const lastRound = useRef(g.round);
+  useEffect(() => {
+    if (lastRound.current === 1 && g.round === 2) setShowRound2(true);
+    lastRound.current = g.round;
+  }, [g.round]);
   const submitClue = async (e) => {
     e.preventDefault();
     const res = await act('turn:done', { clue });
@@ -18,6 +27,7 @@ export default function Describe({ ctx }) {
 
   return (
     <div className="fade stack">
+      {showRound2 && <RoundTransition onDone={() => setShowRound2(false)} />}
       <div className="card stack" style={{ gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div className="eyebrow">Round {g.round} of 2</div>
