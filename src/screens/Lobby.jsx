@@ -51,13 +51,13 @@ export default function Lobby({ ctx, onEditAvatar, onLeave }) {
         <div className="room-code-tiles" aria-label={'Room code ' + view.room.code.split('').join(' ')} role="img">
           {view.room.code.split('').map((ch, i) => <span key={i} aria-hidden="true" className="room-code-tile">{ch}</span>)}
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <div className="room-actions">
           <button onClick={() => copy('link')} className="btn-secondary" style={{ background: 'var(--teal)' }}>{copied === 'link' ? 'Link copied ✓' : 'Copy link'}</button>
           <button onClick={() => copy('code')} className="btn-secondary" style={{ background: 'var(--yellow)' }}>{copied === 'code' ? 'Code copied ✓' : 'Copy code'}</button>
           {canShare && <button onClick={shareInvite} className="btn-secondary">Share…</button>}
+          <button onClick={onEditAvatar} className="btn-secondary" style={{ background: 'var(--violet)' }}>Edit character</button>
         </div>
         <div className="caption" style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{inviteUrl}</div>
-        <button onClick={onEditAvatar} className="btn-secondary" style={{ background: 'var(--chip-idle)', color: 'var(--cream)' }}>Edit my character</button>
       </div>
 
       {view.notice && <div role="status" className="pill" style={{ textTransform: 'none', textAlign: 'center', color: 'var(--yellow)' }}>{view.notice}</div>}
