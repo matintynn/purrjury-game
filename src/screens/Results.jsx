@@ -1,5 +1,6 @@
 import Avatar from '../components/Avatar.jsx';
 import Leaderboard from '../components/Leaderboard.jsx';
+import FloatingChat from '../components/FloatingChat.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 
 const votesText = (n = 0) => n + (n === 1 ? ' vote' : ' votes');
@@ -44,6 +45,8 @@ export default function Results({ ctx, onLeave }) {
         Category: <b style={{ color: 'var(--cream)' }}>{r.category}</b>
       </div>
 
+      <Leaderboard ctx={ctx} awarded={r.awarded} speeds={r.speeds} quickest={r.quickest} />
+
       <div className="card stack" style={{ gap: 8 }}>
         <div style={{ fontWeight: 800, fontSize: 15 }}>Votes</div>
         {players.map((p) => {
@@ -62,8 +65,6 @@ export default function Results({ ctx, onLeave }) {
         })}
       </div>
 
-      <Leaderboard ctx={ctx} awarded={r.awarded} speeds={r.speeds} quickest={r.quickest} />
-
       {view.notice && <div role="status" className="pill" style={{ textTransform: 'none', textAlign: 'center', color: 'var(--yellow)' }}>{view.notice}</div>}
       {error && <div role="alert" className="error">{error}</div>}
 
@@ -76,6 +77,8 @@ export default function Results({ ctx, onLeave }) {
         <div className="muted" style={{ fontSize: 14, textAlign: 'center' }}>Waiting for the Room Master to choose the next step…</div>
       )}
       <button onClick={onLeave} className="btn-secondary" style={{ alignSelf: 'center' }}>Leave room</button>
+      <div style={{ height: 64 }} aria-hidden="true" />
+      <FloatingChat ctx={ctx} />
     </div>
   );
 }

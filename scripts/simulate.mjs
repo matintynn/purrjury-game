@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { io } from 'socket.io-client';
 import assert from 'node:assert/strict';
 import { WORD_BANK } from '../server/wordBank.js';
-import { resolveVotes, createRoom, startGame } from '../server/game.js';
+import { resolveVotes, createRoom, startGame, joinRoom, revealTurn, showWord, hideWord } from '../server/game.js';
 
 const PORT = 3999;
 const URL = `http://localhost:${PORT}`;
@@ -55,6 +55,14 @@ async function playToVote(players, start = true) {
   assert.equal(players[1].state.game.myWord, null, 'word hidden before reveal');
 
   // only one phone at a time
+  // players look in join order, one at a time
+  const order = host.state.room.players.map((p) => p.id);
+  assert.equal(host.state.game.revealTurn, order[0]);
+  const first = players.find((p) => p.state.me === order[0]);
+  const notYet = players.find((p) => p.state.me === order[1]);
+  assert.match((await notYet.send('word:show')).error, /Wait for your turn/);
+  ok('words are revealed in turn: everyone sees whose turn it is; others must wait');
+  if (first !== players[0]) { players = [first, ...players.filter((p) => p !== first)]; }
   assert.ok((await players[0].send('word:show')).ok);
   const blocked = await players[1].send('word:show');
   assert.match(blocked.error, /looking at their word/);
@@ -74,7 +82,9 @@ async function playToVote(players, start = true) {
     await viewer.until((s) => s.game.chat.some((m) => m.kind === 'nudge' && m.targetId === viewer.state.me));
     ok('reveal: chat open; nudging the player who is looking buzzes only them and shows in chat');
   }
-  for (const p of players) {
+  for (const id of order) {
+    const p = players.find((x) => x.state.me === id);
+    await p.until((s) => s.game.revealTurn === id);
     if (p !== players[0]) assert.ok((await p.send('word:show')).ok, 'show');
     await p.until((s) => s.game.myWord);
     assert.ok((await p.send('word:hide')).ok);
@@ -303,7 +313,7 @@ try {
     return ps.find((p, i) => words.filter((w) => w === words[i]).length === 1);
   };
   const revealAll = async (ps) => {
-    for (const p of ps) { assert.ok((await p.send('word:show')).ok); await p.until((s) => s.game.myWord); assert.ok((await p.send('word:hide')).ok); }
+    for (const id of ps[0].state.room.players.map((p) => p.id)) { const p = ps.find((x) => x.state.me === id); if (!p) continue; await p.until((s) => s.game.revealTurn === id); assert.ok((await p.send('word:show')).ok); await p.until((s) => s.game.myWord); assert.ok((await p.send('word:hide')).ok); }
   };
 
   console.log('Mid-game drop-outs');
@@ -428,6 +438,23 @@ try {
   const res = resolveVotes({ candidates: null, tieCount: 0, undercoverId: 'x' }, { x: 'y', y: 'x', z: 'x' }, [{ id: 'x' }, { id: 'y' }, { id: 'z' }]);
   assert.equal(res.screen, 'results'); assert.equal(res.game.outcome, 'majority');
   ok('majority catches the undercover');
+
+  console.log('Reveal turn unit');
+  {
+    const room = createRoom({ code: 'TST111', roomName: 'u', name: 'Ann', playerId: 'p1' });
+    joinRoom(room, { code: 'TST111', name: 'Ben', playerId: 'p2' });
+    joinRoom(room, { code: 'TST111', name: 'Cat', playerId: 'p3' });
+    room.players.forEach((p) => { p.ready = true; });
+    startGame(room, 'p1');
+    assert.equal(revealTurn(room), 'p1');
+    room.players[0].connected = false;           // host's phone locks before looking
+    assert.equal(revealTurn(room), 'p2');        // skipped, the table keeps going
+    showWord(room, 'p2'); hideWord(room, 'p2');
+    room.players[0].connected = true;            // back: their turn comes next
+    assert.equal(revealTurn(room), 'p1');
+    assert.throws(() => showWord(room, 'p3'), /Wait for your turn/);
+  }
+  ok("an offline player's reveal turn is skipped and comes back when they return");
 
   console.log(`\nAll ${passed} checks passed.`);
 } catch (err) {

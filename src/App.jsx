@@ -90,6 +90,7 @@ export default function App() {
   // "Your turn" alert: buzz the phone (where supported) and flag the browser tab,
   // so remote players who switched apps notice when the game needs them.
   const needsMe = !!(ctx && ctx.me && ctx.g && (
+    (view.screen === 'reveal' && ctx.g.revealTurn === ctx.me.id && !ctx.g.viewing) ||
     (view.screen === 'describe' && ctx.g.sequence[ctx.g.turn] === ctx.me.id) ||
     (view.screen === 'vote' && !ctx.g.votedIds.includes(ctx.me.id))
   ));

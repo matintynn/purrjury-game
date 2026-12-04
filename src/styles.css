@@ -402,3 +402,40 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 @media (prefers-reduced-motion: reduce) {
   .peek-card, .peek-avatar > :first-child, .peek-eye, .peek-eye i, .btn-attention, .nudge-alert, .nudge-alert-emoji { animation: none; }
 }
+
+/* Reveal: turn order strip */
+.reveal-order { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: thin; }
+.reveal-step { flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0.75; }
+.reveal-step-av { position: relative; border-radius: 50%; padding: 3px; border: 3px solid transparent; }
+.reveal-step.now { opacity: 1; }
+.reveal-step.now .reveal-step-av { border-color: var(--yellow); box-shadow: 0 0 12px rgba(255, 201, 77, 0.55); animation: peekBob 1.6s ease-in-out infinite; }
+.reveal-step.done { opacity: 0.55; }
+.reveal-step-badge {
+  position: absolute; right: -6px; bottom: -4px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 11px; font-weight: 800; background: var(--chip-idle); color: var(--cream); border: 2px solid var(--card);
+}
+.reveal-step.now .reveal-step-badge { background: var(--yellow); color: var(--ink); }
+.reveal-step.done .reveal-step-badge { background: var(--teal); color: var(--ink); }
+.reveal-step-name { max-width: 58px; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wait-turn { font-size: 15px; font-weight: 700; color: var(--yellow); background: var(--chip-idle); padding: 8px 14px; border-radius: 14px; }
+@media (prefers-reduced-motion: reduce) { .reveal-step.now .reveal-step-av { animation: none; } }
+
+/* Results: floating chat */
+.float-chat-btn {
+  position: fixed; z-index: 40; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
+  font-size: 16px; padding: 12px 20px 14px; min-height: 52px;
+}
+.float-chat-badge {
+  position: absolute; top: -8px; right: -6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
+  display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 12px; text-shadow: none; border: 2px solid #0e0b1c;
+}
+.float-chat-panel {
+  position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(calc(100vw - 24px), 520px); height: clamp(300px, 45vh, 480px);
+  display: flex; animation: floatUp 0.25s ease-out;
+}
+.float-chat-panel > .card { flex: 1; display: flex; flex-direction: column; min-height: 0; border: 2px solid var(--teal); box-shadow: 0 8px 0 #0e0b1c, 0 20px 50px rgba(0, 0, 0, 0.55); }
+.chat-fill > div[aria-live] { min-height: 0; }
+@media (min-width: 768px) { .float-chat-panel { left: auto; right: 24px; transform: none; } }
+@keyframes floatUp { from { opacity: 0; translate: 0 20px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .float-chat-panel { animation: none; } }

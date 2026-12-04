@@ -6,7 +6,7 @@ const TYPING_SHOW_MS = 3000;  // how long "Bo is typing…" stays after the last
 const TYPING_SEND_MS = 1500;  // send at most one typing ping this often
 
 /* Discussion chat, so players who aren't in the room can join the debate. */
-export default function Chat({ ctx, prominent = false, emptyText = 'No messages yet. Who sounded off?' }) {
+export default function Chat({ ctx, prominent = false, fill = false, onClose, emptyText = 'No messages yet. Who sounded off?' }) {
   const { g, me, nameOf, avatarOf, labelOf } = ctx;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -75,13 +75,14 @@ export default function Chat({ ctx, prominent = false, emptyText = 'No messages 
     : typers.length + ' people are typing…';
 
   return (
-    <div className={'card stack' + (prominent ? ' chat-prominent' : '')} style={{ gap: 10, padding: '14px 12px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+    <div className={'card stack' + (prominent ? ' chat-prominent' : '') + (fill ? ' chat-fill' : '')} style={{ gap: 10, padding: '14px 12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontWeight: 800, fontSize: prominent ? 21 : 15 }}>💬 Chat</div>
         <div className="caption">{(() => { const n = messages.filter((m) => m.kind !== 'nudge').length; return n ? n + ' message' + (n === 1 ? '' : 's') : 'for everyone, near or far'; })()}</div>
+        {onClose && <button type="button" onClick={onClose} className="btn-secondary" aria-label="Close chat" style={{ flex: 'none', padding: '6px 14px 8px' }}>✕</button>}
       </div>
       <div ref={listRef} className="stack" aria-live="polite"
-        style={{ gap: 8, maxHeight: prominent ? 'min(52vh, 420px)' : 260, minHeight: prominent ? 140 : 0, overflowY: 'auto', padding: '2px 2px 4px' }}>
+        style={{ gap: 8, maxHeight: fill ? 'none' : prominent ? 'min(52vh, 420px)' : 260, minHeight: prominent ? 140 : 0, flex: fill ? 1 : undefined, overflowY: 'auto', padding: '2px 2px 4px' }}>
         {messages.length === 0 && <div className="muted" style={{ fontSize: 13 }}>{emptyText}</div>}
         {messages.map((m) => {
           if (m.kind === 'nudge') {

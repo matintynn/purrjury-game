@@ -267,7 +267,19 @@ export function startGame(room, id) {
   room.screen = 'reveal';
 }
 
-/* ---------- secret words: only one phone may show its word at a time ---------- */
+/* ---------- secret words: players look one at a time, in join order (host first) ---------- */
+/* Whose turn it is to look: whoever is looking now, else the next player who hasn't looked.
+   Offline players are skipped so one locked phone can't hold up the table; they get their
+   turn as soon as they're back. */
+export function revealTurn(room) {
+  const g = room.game;
+  if (!g || room.screen !== 'reveal') return null;
+  if (g.viewing) return g.viewing;
+  const waiting = room.players.filter((p) => !g.revealed[p.id]);
+  const next = waiting.find((p) => p.connected) || waiting[0];
+  return next ? next.id : null;
+}
+
 export function showWord(room, id) {
   requireScreen(room, 'reveal');
   const g = room.game;
@@ -275,6 +287,8 @@ export function showWord(room, id) {
   if (g.viewing && g.viewing !== id) {
     fail(player(room, g.viewing).name + ' is looking at their word. Wait a moment.');
   }
+  const turn = revealTurn(room);
+  if (turn !== id) fail("Wait for your turn: it's " + player(room, turn).name + "'s turn to look.");
   g.viewing = id;
 }
 
@@ -327,7 +341,7 @@ export function completeTurn(room, id, clue) {
 export const CHAT_MAX = 140;
 const CHAT_KEEP = 200;
 const lastChat = new Map(); // playerId -> time of last message (simple flood guard)
-export const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie'];
+export const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'results'];
 export const NUDGE_COOLDOWN_MS = 8000;
 const lastNudge = new Map(); // sender id -> time of their last nudge
 
@@ -350,7 +364,7 @@ export function nudge(room, id, targetId) {
   requireScreen(room, 'reveal', 'describe');
   player(room, id);
   const g = room.game;
-  const waitingOn = room.screen === 'reveal' ? g.viewing : g.sequence[g.turn];
+  const waitingOn = room.screen === 'reveal' ? revealTurn(room) : g.sequence[g.turn];
   if (!waitingOn || waitingOn !== targetId) fail("You can only nudge the player everyone is waiting on.");
   if (targetId === id) fail("You can't nudge yourself.");
   const now = Date.now();
@@ -437,6 +451,7 @@ export function viewFor(room, pid) {
       done: g.done,
       revealed: g.revealed,
       viewing: g.viewing,
+      revealTurn: revealTurn(room),
       votedIds: Object.keys(g.votes),
       myVote: g.votes[pid] || null,
       candidates: g.candidates,
