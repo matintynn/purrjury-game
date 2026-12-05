@@ -45,8 +45,8 @@ export default function Lobby({ ctx, onLeave }) {
   };
 
   return (
-    <div className="stack fade">
-      <div className="stack center room-hero" style={{ gap: 10 }}>
+    <div className="stack fade lobby-grid">
+      <div className="card stack center room-hero" style={{ gap: 10 }}>
         <div className="room-hero-eyebrow">welcome to</div>
         <h1 className="room-hero-name">{view.room.name}</h1>
         <div className="room-hero-label">Room code</div>
@@ -61,9 +61,11 @@ export default function Lobby({ ctx, onLeave }) {
         <div className="caption" style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{inviteUrl}</div>
       </div>
 
+      {/* Wide screens: the room card stays on the left, players and Start game sit together on the right. */}
+      <div className="stack lobby-side">
       {view.notice && <div role="status" className="pill" style={{ textTransform: 'none', textAlign: 'center', color: 'var(--yellow)' }}>{view.notice}</div>}
 
-      <div className="card stack" style={{ gap: 10, padding: '14px 10px' }}>
+      <div className="card stack lobby-players" style={{ gap: 10, padding: '14px 10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '0 4px' }}>
           <div style={{ fontSize: 21, fontWeight: 800 }}>Players</div>
           <div className="pill" style={{ background: accent, color: 'var(--ink)' }}>{readyCount + '/' + total + ' ready'}</div>
@@ -107,9 +109,9 @@ export default function Lobby({ ctx, onLeave }) {
       {!isHost && <SettingsSummary ctx={ctx} />}
       {view.room.gamesPlayed > 0 && <NightRecap ctx={ctx} />}
 
-      {error && <div role="alert" className="error">{error}</div>}
+      {error && <div role="alert" className="error lobby-error">{error}</div>}
 
-      <div className="card stack center" style={{ gap: 12 }}>
+      <div className="card stack center lobby-start" style={{ gap: 12 }}>
         {isHost ? (
           <>
             <div className="muted" style={{ fontSize: 15 }}>{startHint}</div>
@@ -119,6 +121,7 @@ export default function Lobby({ ctx, onLeave }) {
           <div className="muted" style={{ fontSize: 15 }}>Tap Ready when you're set. The Room Master starts the game.</div>
         )}
         <button onClick={onLeave} className="btn-secondary" style={{ alignSelf: 'center' }}>Leave room</button>
+      </div>
       </div>
     </div>
   );
