@@ -225,12 +225,7 @@ export function SettingsSummary({ ctx, onEdit, editLabel = 'Settings' }) {
   const custom = isHost ? settings.customPairs.length : customCount;
   return (
     <div className="settings-summary stack">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ fontWeight: 800, fontSize: 17 }}>Game settings</div>
-        {isHost && onEdit && (
-          <button type="button" className="btn-secondary settings-edit" onClick={onEdit} aria-label="Edit game settings">{editLabel}</button>
-        )}
-      </div>
+      <div style={{ fontWeight: 800, fontSize: 17 }}>Game settings</div>
       <div className="pack-summary">
         <span className="chip">👥 Up to {max} players</span>
         {settings.twoUndercovers && max >= TWO_FROM && <span className="chip">🕵️ Two Undercovers at {TWO_FROM}+</span>}
@@ -239,6 +234,9 @@ export function SettingsSummary({ ctx, onEdit, editLabel = 'Settings' }) {
         {radioChip(view.room.radio)}
       </div>
       <div className="caption">{poolSize} word pairs in play.{isHost ? '' : ' The Room Master picks these.'}</div>
+      {isHost && onEdit && (
+        <button type="button" className="btn-secondary settings-edit" onClick={onEdit} aria-label="Edit game settings">{editLabel}</button>
+      )}
     </div>
   );
 }

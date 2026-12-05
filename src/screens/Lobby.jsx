@@ -74,7 +74,6 @@ export default function Lobby({ ctx, onLeave }) {
           <div style={{ fontSize: 21, fontWeight: 800 }}>Players</div>
           <div className="pill" style={{ background: accent, color: 'var(--ink)' }}>{readyCount + '/' + total + ' ready'}</div>
         </div>
-        <div className="bar" style={{ margin: '0 4px' }}><div style={{ width: (total ? Math.round((readyCount / total) * 100) : 0) + '%' }} /></div>
         <PlayerPages players={players} renderPlayer={renderPlayer} />
       </div>
 
