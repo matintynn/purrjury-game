@@ -236,10 +236,14 @@ export function SettingsSummary({ ctx, onEdit }) {
   const on = packs.filter((p) => settings.packs.includes(p.id));
   const custom = isHost ? settings.customPairs.length : customCount;
   return (
-    <div className="card stack" style={{ gap: 10, padding: '14px 12px' }}>
+    <div className="settings-summary stack">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontWeight: 800, fontSize: 17 }}>Game settings</div>
-        {isHost && onEdit && <button type="button" className="btn-secondary" onClick={onEdit} style={{ background: 'var(--yellow)', flex: 'none' }}>⚙️ Edit settings</button>}
+        {isHost && onEdit && (
+          <button type="button" className="settings-btn settings-btn-edit" onClick={onEdit} aria-label="Edit settings" title="Edit settings">
+            <span aria-hidden="true">⚙️</span>
+          </button>
+        )}
       </div>
       <div className="pack-summary">
         <span className="chip">👥 Up to {max} players</span>
