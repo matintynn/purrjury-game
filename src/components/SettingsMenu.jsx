@@ -39,7 +39,7 @@ export default function SettingsMenu({ ctx, onEditRoom, onLeave }) {
               ? <svg viewBox="0 0 12 12" width="12" height="12"><rect x="2" y="1.5" width="3" height="9" rx="1" fill="currentColor" /><rect x="7" y="1.5" width="3" height="9" rx="1" fill="currentColor" /></svg>
               : <svg viewBox="0 0 12 12" width="12" height="12"><path d="M3 1.6v8.8a.7.7 0 0 0 1.05.6l7.2-4.4a.7.7 0 0 0 0-1.2L4.05 1A.7.7 0 0 0 3 1.6z" fill="currentColor" /></svg>}
           </span>
-          {now.station.freq} FM
+          <span className="fm-pill-label">{now.station.freq} FM</span>
         </button>
       )}
       <button ref={btnRef} type="button" className="btn-secondary settings-top" onClick={() => setOpen(true)}
