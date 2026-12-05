@@ -6,9 +6,9 @@ import { PlayersStep, WordsStep, RadioPanel } from '../components/RoomSettings.j
    Only the Room Master sees this; everyone else just joins and picks a character.
    Every change is saved as it's made; "Done" just moves on. Reopened later from the lobby. */
 const STEPS = [
-  { id: 'players', label: 'Players', title: 'Who can join?', sub: 'Set the room size and how sneaky big games get.' },
-  { id: 'words', label: 'Words', title: 'Pick your words', sub: 'Choose the packs to play, or add your own pairs.' },
-  { id: 'radio', label: 'Radio', title: 'Tune the room radio', sub: 'Pick the music everyone hears while they play.' },
+  { id: 'players', label: 'Players', title: 'Who can join?' },
+  { id: 'words', label: 'Words', title: 'Pick your words' },
+  { id: 'radio', label: 'Radio', title: 'Tune the room radio' },
 ];
 
 export default function Setup({ ctx, first, onDone }) {
@@ -33,8 +33,7 @@ export default function Setup({ ctx, first, onDone }) {
     <div className="stack fade" style={{ gap: 14 }}>
       <div>
         <div className="eyebrow">{view.room.name} · room setup</div>
-        <h2 className="h-screen" style={{ marginBottom: 4 }}>{s.title}</h2>
-        <div className="muted" style={{ fontSize: 14, lineHeight: 1.4 }}>{s.sub}</div>
+        <h2 className="h-screen">{s.title}</h2>
       </div>
 
       <ol className="wizard" aria-label={'Step ' + (step + 1) + ' of ' + STEPS.length}>
