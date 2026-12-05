@@ -22,13 +22,13 @@ const fitBox = (b) => {
   const vw = window.innerWidth, vh = window.innerHeight;
   const width = Math.min(Math.max(b.width, MIN_W), vw - EDGE * 2);
   const left = Math.min(Math.max(b.left, EDGE), vw - EDGE - width);
-  const bottom = Math.min(Math.max(b.bottom, EDGE), vh - EDGE - MIN_H);
-  const height = Math.min(Math.max(b.height, MIN_H), vh - EDGE - bottom);
+  const height = Math.min(Math.max(b.height, MIN_H), vh - EDGE * 2);
+  const bottom = Math.min(Math.max(b.bottom, EDGE), vh - EDGE - height);
   return { left, width, bottom, height };
 };
 const loadBox = () => { try { return fitBox(JSON.parse(localStorage.getItem(SIZE_KEY))); } catch { return null; } };
 
-/* Drag handles on the top, left and right edges (and top corners) of the open chat. */
+/* Drag the header to move the chat anywhere; drag the top, left or right edge (or top corners) to resize. */
 function useResizableBox(panelRef) {
   const [box, setBox] = useState(loadBox);
   const [dragging, setDragging] = useState(false);
@@ -37,14 +37,10 @@ function useResizableBox(panelRef) {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  useEffect(() => {
-    // wide screens dock the page beside the chat: tell the page how wide the chat is
-    if (box) document.body.style.setProperty('--chat-w', Math.round(box.width) + 'px');
-    else document.body.style.removeProperty('--chat-w');
-  }, [box]);
   const start = (edges) => (e) => {
     const el = panelRef.current;
     if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (edges === 'move' && e.target.closest('button, input, a')) return; // Close still works
     e.preventDefault();
     const r = el.getBoundingClientRect();
     const sx = e.clientX, sy = e.clientY;
@@ -53,10 +49,15 @@ function useResizableBox(panelRef) {
     setDragging(true);
     const move = (ev) => {
       const dx = ev.clientX - sx, dy = ev.clientY - sy;
-      let left = r.left, right = r.right, top = r.top;
+      if (edges === 'move') {
+        latest = fitBox({ left: r.left + dx, width: r.width, bottom: bottom - dy, height: r.height });
+        setBox(latest);
+        return;
+      }
+      let left = r.left, right = r.right, top = Math.max(r.top, EDGE);
       if (edges.includes('l')) left = Math.min(r.left + dx, r.right - MIN_W);
       if (edges.includes('r')) right = Math.max(r.right + dx, r.left + MIN_W);
-      if (edges.includes('t')) top = Math.min(r.top + dy, r.bottom - MIN_H);
+      if (edges.includes('t')) top = Math.max(EDGE, Math.min(r.top + dy, r.bottom - MIN_H));
       latest = fitBox({ left, width: right - left, bottom, height: r.bottom - top });
       setBox(latest);
     };
@@ -119,7 +120,7 @@ export default function FloatingChat({ ctx, screen, yourMove = false }) {
               <div key={name} className={'chat-grip chat-grip-' + name} aria-hidden="true" title="Drag to resize · double-click to reset"
                 onPointerDown={start(edges)} onDoubleClick={reset} />
             ))}
-            <Chat ctx={ctx} fill typingText={typingText} onClose={() => { autoClosed.current = false; setOpen(false); }} emptyText={EMPTY_TEXT[screen] || EMPTY_TEXT.discuss} />
+            <Chat ctx={ctx} fill headerProps={{ className: 'chat-drag', onPointerDown: start('move'), onDoubleClick: reset, title: 'Drag to move' }} typingText={typingText} onClose={() => { autoClosed.current = false; setOpen(false); }} emptyText={EMPTY_TEXT[screen] || EMPTY_TEXT.discuss} />
           </div>
         ) : (
           <button type="button" className="float-chat-btn btn-secondary" onClick={() => { autoClosed.current = false; setOpen(true); }}

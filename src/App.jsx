@@ -182,16 +182,16 @@ export default function App() {
       <main className="scr" ref={scrRef} data-screen={screen}>
         <div className="page">
           <div className="topbar">
-            <div className="logo" aria-label="PURRJURY">
-              <Paw size={20} color={ACCENT} />
-              <span>PURR<span style={{ color: ACCENT }}>JURY</span></span>
+            <div className="logo-wrap">
+              <div className="logo" aria-label="PURRJURY">
+                <Paw size={20} color={ACCENT} />
+                <span>PURR<span style={{ color: ACCENT }}>JURY</span></span>
+              </div>
+              {/* during a game: the room's name, quietly under the logo (code and invites are in Settings) */}
+              {view && view.room && view.game && <div className="logo-room ellipsis">{view.room.name}</div>}
             </div>
             <div className="topbar-right">
-              {view && view.room ? (
-                <div className="pill room-pill" style={{ background: 'var(--card)', color: 'var(--cream)', textTransform: 'none' }}>
-                  <span className="room-pill-label">Room </span><span style={{ letterSpacing: '.1em', color: ACCENT }}>{view.room.code}</span>
-                </div>
-              ) : <span style={{ display: 'inline-flex', gap: 2 }}><Whiskers width={26} /><Whiskers width={26} flip /></span>}
+              {!(view && view.room) && <span style={{ display: 'inline-flex', gap: 2 }}><Whiskers width={26} /><Whiskers width={26} flip /></span>}
               <SettingsMenu ctx={ctx && ctx.me ? ctx : null} onEditRoom={() => setSetupOpen(true)} onLeave={leaveRoom} />
             </div>
           </div>

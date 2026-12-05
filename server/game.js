@@ -10,7 +10,7 @@ import {
 } from '../avatar/avatarParts.js';
 
 export const MIN_PLAYERS = 3;
-export const MAX_PLAYERS = 10;
+export const MAX_PLAYERS = 20;
 export const TWO_UNDERCOVERS_FROM = 7; // rooms this big get two Undercovers (when the setting is on)
 export const GUESS_MS = Number(process.env.PURRJURY_GUESS_MS) || 20_000; // the caught Undercover's last-chance guess
 /* Phones play the vote reveal (one ballot every 550ms, then ~4.3s of drama) before the guess,
@@ -382,7 +382,10 @@ export function setAvatar(room, id, avatar) {
   if (player(room, id).avatarDone) fail('Your character is locked in for this room.');
   const av = cleanAvatar(avatar);
   if (!av.preset) av.preset = player(room, id).avatar.preset; // never drop back to no character
-  if (room.players.some((p) => p.id !== id && p.avatar.preset === av.preset)) {
+  // Characters are one per player while there are free ones; past 12 players they can be shared.
+  const takenByOthers = new Set(room.players.filter((p) => p.id !== id).map((p) => p.avatar.preset));
+  const anyFree = PRESETS.some((pr) => !takenByOthers.has(pr));
+  if (anyFree && takenByOthers.has(av.preset)) {
     fail('Someone already picked that character. Choose another one.');
   }
   player(room, id).avatar = av;

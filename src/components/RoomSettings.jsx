@@ -6,7 +6,7 @@ import { onSoundChange, getVolume, setVolume, getMyStation, setMyStation, STATIO
 const SAVED_KEY = 'purrjury.customPairs'; // the Room Master's own pairs, kept on their phone for next time
 const loadSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; } };
 export const MIN_ROOM = 3;
-export const MAX_ROOM = 10;
+export const MAX_ROOM = 20;
 export const TWO_FROM = 7;
 
 export const updateSettings = async (patch) => (await send('settings:update', { patch })) || {};

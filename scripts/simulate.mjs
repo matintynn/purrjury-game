@@ -228,6 +228,7 @@ try {
   await a.until((s) => s.room.players.length === 4);
   assert.ok(presetOf('Di') && presetOf('Di') !== f2);
   ok('a saved character that is already taken is swapped for a random free one on join');
+  assert.ok((await a.send('settings:update', { patch: { maxPlayers: 10 } })).ok);
   const extras = ['Ev', 'Fy', 'Gu', 'Hal', 'Ivy', 'Jo'].map((n) => client(n));
   for (const x of extras) assert.ok((await x.send('room:join', { code, name: x.label })).ok);
   await a.until((s) => s.room.players.length === 10);
@@ -486,6 +487,24 @@ try {
   ok('10 players play a full game; exactly two different words dealt, each phone saw only its own');
   crowd.forEach((p) => p.s.disconnect());
 
+  console.log('20-player room');
+  {
+    const big = Array.from({ length: 21 }, (_, i) => client('B' + (i + 1)));
+    await big[0].until((s) => s === null);
+    assert.ok((await big[0].send('room:create', { name: 'B1' })).ok);
+    await big[0].until((s) => s && s.room);
+    const bc = big[0].state.room.code;
+    for (const p of big.slice(1, 20)) assert.ok((await p.send('room:join', { code: bc, name: p.label })).ok);
+    await big[0].until((s) => s.room.players.length === 20);
+    assert.match((await big[20].send('room:join', { code: bc, name: 'B21' })).error, /That room is full/);
+    ok('20 players fit; the 21st sees "That room is full."');
+    for (const p of big.slice(0, 20)) assert.ok((await p.send('avatar:save', { avatar: p.state.room.players.find((x) => x.id === p.state.me).avatar })).ok, p.label + ' save');
+    await big[0].until((s) => s.room.players.every((p) => p.avatarDone));
+    assert.equal(new Set(big[0].state.room.players.slice(0, 12).map((p) => p.avatar.preset)).size, 12);
+    ok('past 12 players characters are shared; the first 12 are all different');
+    big.forEach((p) => p.s.disconnect());
+  }
+
   console.log('Word pairs');
   {
     const room = createRoom({ code: 'TST000', name: 'H', playerId: 'h' });
@@ -547,7 +566,7 @@ try {
     await x.until((s) => s.room.radio.station === 'jazz');
     assert.ok(typeof x.state.serverNow === 'number' && x.state.room.radio.since <= x.state.serverNow);
     ok('the Room Master tunes the room radio; everyone gets the station and when it started');
-    assert.match((await h.send('settings:update', { patch: { maxPlayers: 2 } })).error, /between 3 and 10/);
+    assert.match((await h.send('settings:update', { patch: { maxPlayers: 2 } })).error, /between 3 and 20/);
     assert.ok((await h.send('settings:update', { patch: { maxPlayers: 3 } })).ok);
     await h.until((s) => s.room.settings.maxPlayers === 3);
     const late = client('Late');

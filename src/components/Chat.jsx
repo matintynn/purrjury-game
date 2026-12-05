@@ -46,7 +46,7 @@ export function useTyping(ctx) {
 }
 
 /* Discussion chat, so players who aren't in the room can join the debate. */
-export default function Chat({ ctx, typingText = '', prominent = false, fill = false, onClose, emptyText = 'No messages yet. Who sounded off?' }) {
+export default function Chat({ ctx, headerProps, typingText = '', prominent = false, fill = false, onClose, emptyText = 'No messages yet. Who sounded off?' }) {
   const { me, nameOf, avatarOf, labelOf } = ctx;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -81,7 +81,7 @@ export default function Chat({ ctx, typingText = '', prominent = false, fill = f
 
   return (
     <div className={'card stack' + (prominent ? ' chat-prominent' : '') + (fill ? ' chat-fill' : '')} style={{ gap: 10, padding: '14px 12px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+      <div {...headerProps} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontWeight: 800, fontSize: prominent ? 21 : 15 }}>💬 Chat</div>
         <div className="caption">{(() => { const n = messages.filter((m) => m.kind !== 'nudge').length; return n ? n + ' message' + (n === 1 ? '' : 's') : 'for everyone, near or far'; })()}</div>
         {onClose && <button type="button" onClick={onClose} className="btn-secondary" style={{ flex: 'none', padding: '6px 14px 8px' }}>Close</button>}

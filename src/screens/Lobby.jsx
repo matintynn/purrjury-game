@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import NightRecap from '../components/NightRecap.jsx';
+import InviteActions from '../components/Invite.jsx';
 
 const MIN_PLAYERS = 3;
 
 export default function Lobby({ ctx, onLeave }) {
-  const { view, players, me, isHost, accent, act, error, setError, busy } = ctx;
-  const [copied, setCopied] = useState(false);
+  const { view, players, me, isHost, accent, act, error, busy } = ctx;
   const total = players.length;
   const readyCount = players.filter((p) => p.ready).length;
   const canStart = total >= MIN_PLAYERS && readyCount === total;
@@ -15,32 +15,42 @@ export default function Lobby({ ctx, onLeave }) {
     : readyCount < total ? 'Waiting for everyone to tap Ready'
     : 'Everyone is ready. Start the game!';
 
-  // Invite link opens the Join screen with the code filled in.
-  const inviteUrl = location.origin + '/?room=' + view.room.code;
-  const canShare = typeof navigator !== 'undefined' && !!navigator.share;
-
-  // Copy that also works where the Clipboard API is blocked (plain http on a home network, older phones).
-  const copyText = async (value) => {
-    try { await navigator.clipboard.writeText(value); return true; } catch { /* fall back below */ }
-    const ta = document.createElement('textarea');
-    ta.value = value; ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select();
-    let done = false;
-    try { done = document.execCommand('copy'); } catch { done = false; }
-    ta.remove();
-    return done;
-  };
-  const copy = async (what) => {
-    const ok = await copyText(what === 'link' ? inviteUrl : view.room.code);
-    if (!ok) { setError('Copy was blocked here. Read the code out loud!'); return; }
-    setCopied(what);
-    setTimeout(() => setCopied((c) => (c === what ? false : c)), 1600);
-  };
-  const shareInvite = async () => {
-    const text = 'Join my PURRJURY game "' + view.room.name + '" (room ' + view.room.code + ')';
-    try { await navigator.share({ title: 'PURRJURY', text, url: inviteUrl }); }
-    catch (e) { if (!e || e.name !== 'AbortError') copy('link'); }
+  // Anyone may remove an offline player when the Room Master is offline too.
+  const hostAway = players.some((p) => p.host && !p.connected && p.id !== me.id);
+  const canRemove = isHost || hostAway;
+  const renderPlayer = (p) => {
+    const mine = p.id === me.id;
+    const note = [!p.avatarDone && 'making character…', !p.connected && 'offline, seat saved'].filter(Boolean).join(' · ');
+    return (
+      <div key={p.id} className="row player-tile" style={{ border: '2px solid ' + (p.ready ? 'var(--teal)' : 'transparent') }}>
+        <Avatar config={p.avatar} size={40} label={p.name + "'s avatar"} />
+        <div className="player-tile-info">
+          <div className="ellipsis player-tile-name">{mine ? 'Me' : p.name}</div>
+          {(p.host || note) && (
+            <div className="player-tile-tags">
+              {p.host && <span className="tag" style={{ background: accent }}>👑 Host</span>}
+              {note && <span style={{ fontSize: 11, color: 'var(--faint)' }}>{note}</span>}
+            </div>
+          )}
+        </div>
+        <div className="player-tile-action">
+          {!mine && !p.connected ? (
+            canRemove
+              ? <button onClick={() => act('player:remove', { playerId: p.id })} disabled={busy} className="btn-secondary">Remove</button>
+              : <span className="status-chip" style={{ background: 'var(--card)', color: 'var(--faint)' }}>Offline</span>
+          ) : mine ? (
+            <button onClick={() => act('player:ready')} disabled={busy} className="btn-secondary" aria-pressed={p.ready}
+              style={{ background: p.ready ? 'var(--teal)' : accent }}>
+              {p.ready ? 'Ready ✓' : 'Ready?'}
+            </button>
+          ) : p.ready ? (
+            <span className="status-chip" style={{ background: 'var(--teal)', color: 'var(--ink)' }}>✓ Ready</span>
+          ) : (
+            <span className="status-chip" style={{ background: 'var(--card)', color: 'var(--faint)' }}>Waiting</span>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -52,12 +62,7 @@ export default function Lobby({ ctx, onLeave }) {
         <div className="room-code-tiles" aria-label={'Room code ' + view.room.code.split('').join(' ')} role="img">
           {view.room.code.split('').map((ch, i) => <span key={i} aria-hidden="true" className="room-code-tile">{ch}</span>)}
         </div>
-        <div className="room-actions">
-          <button onClick={() => copy('link')} className="btn-secondary" style={{ background: 'var(--teal)' }}>{copied === 'link' ? 'Link copied ✓' : 'Copy link'}</button>
-          <button onClick={() => copy('code')} className="btn-secondary" style={{ background: 'var(--yellow)' }}>{copied === 'code' ? 'Code copied ✓' : 'Copy code'}</button>
-          {canShare && <button onClick={shareInvite} className="btn-secondary">Share…</button>}
-        </div>
-        <div className="caption" style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{inviteUrl}</div>
+        <InviteActions ctx={ctx} />
       </div>
 
       {/* Wide screens: the room card stays on the left, players and Start game sit together on the right. */}
@@ -70,38 +75,7 @@ export default function Lobby({ ctx, onLeave }) {
           <div className="pill" style={{ background: accent, color: 'var(--ink)' }}>{readyCount + '/' + total + ' ready'}</div>
         </div>
         <div className="bar" style={{ margin: '0 4px' }}><div style={{ width: (total ? Math.round((readyCount / total) * 100) : 0) + '%' }} /></div>
-        {players.map((p) => {
-          const mine = p.id === me.id;
-          const note = [!p.avatarDone && 'making character…', !p.connected && 'offline, seat saved'].filter(Boolean).join(' · ');
-          return (
-            <div key={p.id} className="row" style={{ background: 'var(--chip-idle)', padding: 8, gap: 8, border: '2px solid ' + (p.ready ? 'var(--teal)' : 'transparent') }}>
-              <Avatar config={p.avatar} size={40} label={p.name + "'s avatar"} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="ellipsis" style={{ fontWeight: 800, fontSize: 16 }}>{mine ? 'Me' : p.name}</div>
-                {(p.host || note) && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, marginTop: 3 }}>
-                    {p.host && <span className="tag" style={{ background: accent }}>👑 Host</span>}
-                    {note && <span style={{ fontSize: 11, color: 'var(--faint)' }}>{note}</span>}
-                  </div>
-                )}
-              </div>
-              {!mine && !p.connected ? (
-                isHost
-                  ? <button onClick={() => act('player:remove', { playerId: p.id })} disabled={busy} className="btn-secondary" style={{ flex: 'none' }}>Remove</button>
-                  : <span className="status-chip" style={{ background: 'var(--card)', color: 'var(--faint)' }}>Offline</span>
-              ) : mine ? (
-                <button onClick={() => act('player:ready')} disabled={busy} className="btn-secondary" aria-pressed={p.ready}
-                  style={{ background: p.ready ? 'var(--teal)' : accent, flex: 'none' }}>
-                  {p.ready ? 'Ready ✓' : 'Ready?'}
-                </button>
-              ) : p.ready ? (
-                <span className="status-chip" style={{ background: 'var(--teal)', color: 'var(--ink)' }}>✓ Ready</span>
-              ) : (
-                <span className="status-chip" style={{ background: 'var(--card)', color: 'var(--faint)' }}>Waiting</span>
-              )}
-            </div>
-          );
-        })}
+        <PlayerPages players={players} renderPlayer={renderPlayer} />
       </div>
 
       {/* Settings live behind the Settings button at the top, for everyone. */}
@@ -120,6 +94,43 @@ export default function Lobby({ ctx, onLeave }) {
         )}
         <button onClick={onLeave} className="btn-secondary" style={{ alignSelf: 'center' }}>Leave room</button>
       </div>
+      </div>
+    </div>
+  );
+}
+
+/* Players in pages of 12: one column on phones, a grid on tablets (2–3 across) and desktop (4 across).
+   More than 12 players: swipe sideways between pages, with dots to show where you are. */
+const PAGE_SIZE = 12;
+function PlayerPages({ players, renderPlayer }) {
+  const pages = [];
+  for (let i = 0; i < players.length; i += PAGE_SIZE) pages.push(players.slice(i, i + PAGE_SIZE));
+  const [page, setPage] = useState(0);
+  const scroller = useRef(null);
+  if (pages.length <= 1) return <div className="player-grid">{players.map(renderPlayer)}</div>;
+  const current = Math.min(page, pages.length - 1);
+  const goTo = (i) => {
+    const el = scroller.current;
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+  };
+  const onScroll = (e) => {
+    const el = e.currentTarget;
+    const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+    if (i !== page) setPage(i);
+  };
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div ref={scroller} className="player-pages" onScroll={onScroll} tabIndex={0} aria-label={'Players, page ' + (current + 1) + ' of ' + pages.length}>
+        {pages.map((ps, i) => (
+          <div key={i} className="player-grid player-page" aria-hidden={i !== current}>{ps.map(renderPlayer)}</div>
+        ))}
+      </div>
+      <div className="page-dots" role="group" aria-label="Player pages">
+        {pages.map((_, i) => (
+          <button key={i} type="button" className={'page-dot' + (i === current ? ' on' : '')} onClick={() => goTo(i)}
+            aria-label={'Page ' + (i + 1)} aria-current={i === current ? 'true' : undefined} />
+        ))}
+        <span className="caption" style={{ marginLeft: 6 }}>swipe for more</span>
       </div>
     </div>
   );

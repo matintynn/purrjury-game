@@ -12,6 +12,9 @@ export default function Picker({ ctx, onDone }) {
   const mine = me.avatar.preset || null;
   const takenBy = {};
   players.forEach((p) => { if (p.id !== me.id && p.avatar.preset) takenBy[p.avatar.preset] = p.name; });
+  // big rooms (more players than characters): once all are taken, any character can be shared
+  const allTaken = PRESETS.every((p) => takenBy[p.id]);
+  if (allTaken) Object.keys(takenBy).forEach((k) => { delete takenBy[k]; });
 
   const pick = async (id) => {
     if (takenBy[id] || id === mine) return;
@@ -32,7 +35,7 @@ export default function Picker({ ctx, onDone }) {
     <div className="stack fade" style={{ gap: 12 }}>
       <div className="eyebrow">{view.room.name}</div>
       <h2 className="h-screen">Pick your character</h2>
-      <div className="muted" style={{ fontSize: 14, lineHeight: 1.4 }}>We picked one for you. Keep it, or tap another. Each character can only be picked once, and once you save, it's yours for the whole room.</div>
+      <div className="muted" style={{ fontSize: 14, lineHeight: 1.4 }}>We picked one for you. Keep it, or tap another. {allTaken ? 'Every character is taken, so you can share one. Once you save, it\'s yours for the whole room.' : "Each character can only be picked once, and once you save, it's yours for the whole room."}</div>
 
       <div className="card" style={{ background: 'var(--cream)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, color: 'var(--ink)' }}>
         <Avatar config={me.avatar} size={96} label="Your character" />
