@@ -5,7 +5,7 @@ import NightRecap from '../components/NightRecap.jsx';
 
 const MIN_PLAYERS = 3;
 
-export default function Lobby({ ctx, onLeave, onEditSettings }) {
+export default function Lobby({ ctx, onLeave }) {
   const { view, players, me, isHost, accent, act, error, setError, busy } = ctx;
   const [copied, setCopied] = useState(false);
   const total = players.length;
@@ -103,7 +103,8 @@ export default function Lobby({ ctx, onLeave, onEditSettings }) {
         })}
       </div>
 
-      <SettingsSummary ctx={ctx} onEdit={onEditSettings} />
+      {/* The Room Master changes settings from the Settings button at the top; players see what's set. */}
+      {!isHost && <SettingsSummary ctx={ctx} />}
       {view.room.gamesPlayed > 0 && <NightRecap ctx={ctx} />}
 
       {error && <div role="alert" className="error">{error}</div>}

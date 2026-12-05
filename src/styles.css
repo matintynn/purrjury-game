@@ -482,7 +482,8 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .settings-summary { gap: 10px; padding: 14px 14px 16px; border-radius: var(--r-card); background: #4a4270; color: var(--cream); }
 .settings-summary .pack-summary .chip { background: var(--chip-idle); }
 .settings-summary .caption { color: var(--muted); }
-.btn-secondary.settings-edit, .btn-secondary.settings-top { background: var(--yellow); flex: none; }
+.btn-secondary.settings-edit { background: var(--yellow); flex: none; }
+.btn-secondary.settings-top { background: #4a4270; flex: none; }
 .btn-secondary.settings-edit { border: 3px solid var(--ink); box-shadow: inset 0 -4px 0 rgba(0,0,0,.22), 0 4px 0 #0e0b1c, 0 0 0 3px rgba(14, 11, 28, .35); }
 .radio-preset { position: relative; }
 .radio-room-tag {

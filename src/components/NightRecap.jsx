@@ -63,10 +63,12 @@ export default function NightRecap({ ctx }) {
 }
 
 /* ---------- the shareable picture (drawn on a canvas, 1080 × 1350) ---------- */
-const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+// Never wait forever: a picture or font that doesn't load just gets left out.
+const within = (p, ms, fallback) => Promise.race([p, new Promise((res) => setTimeout(() => res(fallback), ms))]);
+const loadImg = (src) => within(new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }), 2500, null);
 
 async function drawRecap({ view, players, awards, nameOf, avatarOf }) {
-  await (document.fonts ? document.fonts.ready : Promise.resolve());
+  await within(document.fonts ? document.fonts.ready : Promise.resolve(), 1500);
   const W = 1080; const H = 1350;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d');
@@ -126,5 +128,6 @@ async function drawRecap({ view, players, awards, nameOf, avatarOf }) {
     x.fillStyle = '#c9c2e6';
   });
 
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('no image'))), 'image/png'));
+  return within(new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('no image'))), 'image/png')), 8000, null)
+    .then((b) => { if (!b) throw new Error('no image'); return b; });
 }

@@ -164,7 +164,7 @@ export default function App() {
     const editing = view.screen === 'lobby' && !ctx.me.avatarDone;
     if (inSetup) body = <Setup ctx={ctx} first={!view.room.setupDone} onDone={() => setSetupOpen(false)} />;
     else if (editing) body = <Picker ctx={ctx} onDone={() => {}} />;
-    else if (view.screen === 'lobby') body = <Lobby ctx={ctx} onLeave={leaveRoom} onEditSettings={() => setSetupOpen(true)} />;
+    else if (view.screen === 'lobby') body = <Lobby ctx={ctx} onLeave={leaveRoom} />;
     else if (view.screen === 'reveal') body = <Reveal ctx={ctx} />;
     else if (view.screen === 'describe') body = <Describe ctx={ctx} />;
     else if (view.screen === 'discuss') body = <Discuss ctx={ctx} />;
