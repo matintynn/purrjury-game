@@ -26,11 +26,10 @@ export default function SettingsMenu({ ctx, onEditRoom }) {
 
   return (
     <>
-      <button ref={btnRef} type="button" className={'btn-secondary settings-top' + (playing ? ' is-playing' : '')} onClick={() => setOpen(true)}
+      <button ref={btnRef} type="button" className="btn-secondary settings-top" onClick={() => setOpen(true)}
         aria-haspopup="dialog" aria-expanded={open} aria-describedby={playing ? 'pj-now-playing' : undefined}>
-        {playing && <span className="mini-eq" aria-hidden="true"><i /><i /><i /><i /></span>}
         <span>Settings</span>
-        {playing && <span className="settings-now" aria-hidden="true">{now.station.freq} {now.station.name}</span>}
+        {playing && <span className="settings-radio" aria-hidden="true">📻</span>}
       </button>
       {playing && <span id="pj-now-playing" className="sr-only">Radio playing: {now.station.freq} FM, {now.station.name}</span>}
       {open && (
