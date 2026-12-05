@@ -125,7 +125,7 @@ export default function FloatingChat({ ctx, screen, yourMove = false }) {
         ) : (
           <button type="button" className="float-chat-btn btn-secondary" onClick={() => { autoClosed.current = false; setOpen(true); }}
             aria-label={'Open chat' + (unread ? ', ' + unread + ' new' : '') + (typingText ? ', ' + typingText : '')}
-            style={{ background: 'var(--teal)' }}>
+            style={{ background: 'var(--chat)' }}>
             <span>💬 Chat</span>
             {typingText && (
               <span className="float-chat-typing"><span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>{typingText}</span>

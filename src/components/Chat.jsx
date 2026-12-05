@@ -115,7 +115,7 @@ export default function Chat({ ctx, headerProps, typingText = '', prominent = fa
         <input aria-label="Chat message" value={text} onChange={onChange}
           maxLength={140} autoComplete="off" placeholder="Say something…" style={{ flex: 1, minWidth: 0 }} />
         <button type="submit" className="btn-secondary" disabled={sending || !text.trim()}
-          style={{ background: 'var(--teal)', flex: 'none' }}>Send</button>
+          style={{ background: 'var(--chat)', flex: 'none' }}>Send</button>
       </form>
       {err && <div role="alert" className="error" style={{ fontSize: 13 }}>{err}</div>}
     </div>
