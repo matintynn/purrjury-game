@@ -483,14 +483,21 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .logo-wrap { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .logo-room { font-size: 12px; font-weight: 700; color: var(--muted); padding-left: 26px; max-width: 46vw; }
 /* radio playing on this phone: yellow "88.1 FM" pill left of Settings */
-.fm-pill {
-  min-height: 0; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none;
-  padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .04em;
-  background: var(--yellow); color: var(--ink); border: 2px solid rgba(14, 11, 28, .6); box-shadow: 0 3px 0 #0e0b1c;
+.btn-secondary.fm-pill {
+  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; flex: none;
+  background: var(--yellow);  /* same candy button as Settings, just yellow */
 }
 .fm-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: fmBlink 1.4s ease-in-out infinite; }
 @keyframes fmBlink { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .fm-pill-dot { animation: none; } }
+/* A player's card pops in when they join (a small hop, nothing wild) */
+.player-tile { animation: tileIn .5s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes tileIn {
+  0% { opacity: 0; transform: translateY(14px) scale(.85) rotate(-2deg); }
+  60% { opacity: 1; transform: translateY(-3px) scale(1.03) rotate(.5deg); }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .player-tile { animation: none; } }
 /* Settings: invite more players from anywhere */
 .settings-invite { padding: 14px 12px; }
 .settings-invite-name { font-weight: 800; font-size: 18px; max-width: 100%; }
@@ -783,8 +790,11 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .player-tile-name { font-weight: 800; font-size: 16px; }
 .player-tile-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
 .player-tile-action { flex: none; }
+/* Tablet and desktop: as many cards as fit (2–3 on tablets, about 4 on desktop); the cards in a row
+   always stretch to fill it, and the count changes as the window is resized */
 @media (min-width: 520px) {
-  .player-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .player-grid { grid-template-columns: repeat(var(--fit, auto-fit), minmax(min(100%, 200px), 1fr)); }
+  .player-grid.solo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .player-tile { flex-direction: column; text-align: center; padding: 12px 8px 10px; gap: 6px; }
   .player-tile-info { flex: 1; width: 100%; }
   .player-tile-tags { justify-content: center; }
@@ -792,9 +802,8 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
   .player-tile-action > button { width: 100%; padding-left: 4px; padding-right: 4px; }
   .player-tile-action > .status-chip { display: inline-block; }
 }
-@media (min-width: 640px) { .player-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 960px) {
-  .player-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .player-grid { grid-template-columns: repeat(var(--fit, auto-fit), minmax(112px, 1fr)); gap: 6px; }
   .player-tile-name { font-size: 14px; }
 }
 .player-pages {
@@ -802,7 +811,7 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
   scrollbar-width: none; border-radius: 14px;
 }
 .player-pages::-webkit-scrollbar { display: none; }
-.player-page { flex: 0 0 100%; scroll-snap-align: start; padding: 0 1px; }
+.player-page { --fit: auto-fill; /* later pages line up with page 1 */ flex: 0 0 100%; scroll-snap-align: start; padding: 0 1px; }
 .page-dots { display: flex; justify-content: center; align-items: center; gap: 4px; }
 .page-dot {
   min-height: 0; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: transparent; display: grid; place-items: center;

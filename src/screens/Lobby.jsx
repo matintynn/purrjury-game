@@ -18,11 +18,11 @@ export default function Lobby({ ctx, onLeave }) {
   // Anyone may remove an offline player when the Room Master is offline too.
   const hostAway = players.some((p) => p.host && !p.connected && p.id !== me.id);
   const canRemove = isHost || hostAway;
-  const renderPlayer = (p) => {
+  const renderPlayer = (p, i) => {
     const mine = p.id === me.id;
     const note = [!p.avatarDone && 'making character…', !p.connected && 'offline, seat saved'].filter(Boolean).join(' · ');
     return (
-      <div key={p.id} className="row player-tile" style={{ border: '2px solid ' + (p.ready ? 'var(--teal)' : 'transparent') }}>
+      <div key={p.id} className="row player-tile" style={{ border: '2px solid ' + (p.ready ? 'var(--teal)' : 'transparent'), animationDelay: Math.min(i, 8) * 45 + 'ms' }}>
         <Avatar config={p.avatar} size={40} label={p.name + "'s avatar"} />
         <div className="player-tile-info">
           <div className="ellipsis player-tile-name">{mine ? 'Me' : p.name}</div>
@@ -107,7 +107,8 @@ function PlayerPages({ players, renderPlayer }) {
   for (let i = 0; i < players.length; i += PAGE_SIZE) pages.push(players.slice(i, i + PAGE_SIZE));
   const [page, setPage] = useState(0);
   const scroller = useRef(null);
-  if (pages.length <= 1) return <div className="player-grid">{players.map(renderPlayer)}</div>;
+  // a lone Room Master gets a half-width card, not one stretched across the whole row
+  if (pages.length <= 1) return <div className={'player-grid' + (players.length === 1 ? ' solo' : '')}>{players.map(renderPlayer)}</div>;
   const current = Math.min(page, pages.length - 1);
   const goTo = (i) => {
     const el = scroller.current;

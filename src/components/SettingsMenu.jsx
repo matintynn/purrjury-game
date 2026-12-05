@@ -30,7 +30,7 @@ export default function SettingsMenu({ ctx, onEditRoom, onLeave }) {
     <>
       {/* while the radio plays on this phone: a yellow "88.1 FM" pill (tap it for Settings) */}
       {playing && (
-        <button type="button" className="fm-pill" onClick={() => setOpen(true)}
+        <button type="button" className="btn-secondary fm-pill" onClick={() => setOpen(true)}
           aria-label={'Radio playing: ' + now.station.freq + ' FM, ' + now.station.name + '. Open settings'}>
           <span className="fm-pill-dot" aria-hidden="true" />{now.station.freq} FM
         </button>
