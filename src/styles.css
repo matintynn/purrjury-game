@@ -484,12 +484,16 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .logo-room { font-size: 12px; font-weight: 700; color: var(--muted); padding-left: 26px; max-width: 46vw; }
 /* radio playing on this phone: yellow "88.1 FM" pill left of Settings */
 .btn-secondary.fm-pill {
-  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; flex: none;
-  background: var(--yellow);  /* same candy button as Settings, just yellow */
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; flex: none;
+  background: #3d7bff;  /* same candy button as Settings, in blue */
 }
-.fm-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: fmBlink 1.4s ease-in-out infinite; }
-@keyframes fmBlink { 50% { opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { .fm-pill-dot { animation: none; } }
+/* play / pause icon in a little round badge */
+.fm-pill-icon {
+  display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; flex: none;
+  background: rgba(255, 255, 255, .92); color: #2457c9; box-shadow: 0 2px 0 rgba(14, 11, 28, .45);
+  margin: -4px 0 -4px -6px; /* keeps the button exactly as tall as Settings */
+}
+.fm-pill:not(.on) { filter: saturate(.75); }
 /* A player's card pops in when they join (a small hop, nothing wild) */
 .player-tile { animation: tileIn .5s cubic-bezier(.34, 1.56, .64, 1) both; }
 @keyframes tileIn {

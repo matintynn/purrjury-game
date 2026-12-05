@@ -4,12 +4,14 @@
      station in step (timed from the server's clock); each phone has its own on/off and volume. */
 
 const VOL_KEY = 'purrjury.volume';
+const PAUSE_KEY = 'purrjury.radioPaused'; // this phone paused the radio (the FM button)
 const MINE_KEY = 'purrjury.myStation'; // { code, station }: this phone's own station for a room ('' = no room)
 const readVol = () => { const v = parseFloat(localStorage.getItem(VOL_KEY)); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5; };
 
 const sfxOn = true;  // sound effects are part of the game: always on
 const musicOn = true; // the radio is turned off with its OFF preset or the volume
 let volume = readVol();
+let paused = localStorage.getItem(PAUSE_KEY) === '1';
 let mine = (() => { try { return JSON.parse(localStorage.getItem(MINE_KEY)) || null; } catch { return null; } })();
 const listeners = new Set();
 const emit = () => listeners.forEach((fn) => fn({ volume, mine, ...radioStatus() }));
@@ -21,6 +23,19 @@ export const getMyStation = (code) => (mine && mine.code === (code || '') ? mine
 export function setMyStation(code, station) {
   mine = station ? { code: code || '', station } : null;
   if (mine) localStorage.setItem(MINE_KEY, JSON.stringify(mine)); else localStorage.removeItem(MINE_KEY);
+  if (paused && station && station !== 'off') { setRadioPaused(false); return; } // picking a station plays it
+  emit();
+}
+/* Pause / play the radio on this phone only. Playing again picks the station up in step with the room. */
+export function setRadioPaused(p) {
+  paused = !!p;
+  localStorage.setItem(PAUSE_KEY, paused ? '1' : '0');
+  if (paused) stopRadio();
+  else {
+    ctx(); // this is a tap, so audio may start now
+    if (volume === 0) setVolume(0.5);
+    startRadioIfWaiting();
+  }
   emit();
 }
 export const getVolume = () => volume;
@@ -318,19 +333,20 @@ debug.radio = radio;
 export function tuneRadio(tuning) {
   const key = tuning && tuning.station && tuning.station !== 'off' ? tuning.station + '@' + tuning.since : '';
   radio.want = key ? tuning : null;
-  if (key === radio.key) return;
+  if (key === radio.key) { emit(); return; }
   stopRadio();
   if (key) startRadioIfWaiting();
 }
 function stopRadio() { const was = !!radio.timer; clearInterval(radio.timer); radio.timer = null; radio.key = ''; radio.song = null; if (was) emit(); }
-/* What this phone's radio is doing, for the "now playing" Settings button. */
+/* What this phone's radio is doing, for the FM play/pause button.
+   station: the one tuned in (playing or paused), null when the radio is off. */
 export function radioStatus() {
-  const id = radio.key ? radio.key.split('@')[0] : null;
-  return { playing: !!(radio.timer && ac && ac.state === 'running' && volume > 0), station: STATIONS.find((x) => x.id === id) || null };
+  const id = radio.key ? radio.key.split('@')[0] : radio.want ? radio.want.station : null;
+  return { playing: !!(radio.timer && ac && ac.state === 'running' && volume > 0), paused, station: STATIONS.find((x) => x.id === id) || null };
 }
 function startRadioIfWaiting() {
   const w = radio.want;
-  if (!w || radio.timer || !ac || ac.state !== 'running') return;
+  if (!w || paused || radio.timer || !ac || ac.state !== 'running') return;
   const song = SONGS[w.station];
   if (!song) return;
   radio.song = song; radio.key = w.station + '@' + w.since;

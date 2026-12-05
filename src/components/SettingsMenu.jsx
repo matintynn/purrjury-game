@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { RadioPanel, SettingsSummary } from './RoomSettings.jsx';
-import { onSoundChange, radioStatus } from '../sound.js';
+import { onSoundChange, radioStatus, setRadioPaused } from '../sound.js';
 import InviteActions from './Invite.jsx';
 
 /* The Settings button in the top bar: a popup with the radio and, inside a room,
@@ -10,6 +10,7 @@ export default function SettingsMenu({ ctx, onEditRoom, onLeave }) {
   const [now, setNow] = useState(radioStatus); // is the radio playing on this phone, and which station
   useEffect(() => onSoundChange(() => setNow(radioStatus())), []);
   const playing = now.playing && now.station;
+  const tuned = now.station; // a station is on for this phone (playing or paused)
   const btnRef = useRef(null);
   const boxRef = useRef(null);
 
@@ -28,11 +29,17 @@ export default function SettingsMenu({ ctx, onEditRoom, onLeave }) {
 
   return (
     <>
-      {/* while the radio plays on this phone: a yellow "88.1 FM" pill (tap it for Settings) */}
-      {playing && (
-        <button type="button" className="btn-secondary fm-pill" onClick={() => setOpen(true)}
-          aria-label={'Radio playing: ' + now.station.freq + ' FM, ' + now.station.name + '. Open settings'}>
-          <span className="fm-pill-dot" aria-hidden="true" />{now.station.freq} FM
+      {/* the radio on this phone: a blue "88.1 FM" button that plays / pauses it */}
+      {tuned && (
+        <button type="button" className={'btn-secondary fm-pill' + (playing ? ' on' : '')} onClick={() => setRadioPaused(!!playing)}
+          aria-pressed={!!playing} aria-label={(playing ? 'Pause' : 'Play') + ' the radio: ' + now.station.freq + ' FM, ' + now.station.name}
+          title={playing ? 'Pause music' : 'Play music'}>
+          <span className="fm-pill-icon" aria-hidden="true">
+            {playing
+              ? <svg viewBox="0 0 12 12" width="12" height="12"><rect x="2" y="1.5" width="3" height="9" rx="1" fill="currentColor" /><rect x="7" y="1.5" width="3" height="9" rx="1" fill="currentColor" /></svg>
+              : <svg viewBox="0 0 12 12" width="12" height="12"><path d="M3 1.6v8.8a.7.7 0 0 0 1.05.6l7.2-4.4a.7.7 0 0 0 0-1.2L4.05 1A.7.7 0 0 0 3 1.6z" fill="currentColor" /></svg>}
+          </span>
+          {now.station.freq} FM
         </button>
       )}
       <button ref={btnRef} type="button" className="btn-secondary settings-top" onClick={() => setOpen(true)}
