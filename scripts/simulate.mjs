@@ -423,6 +423,25 @@ try {
     ps.forEach((p) => p.s.disconnect());
   }
 
+  console.log('Room Master gone mid-game');
+  {
+    const ps = await readyRoom(['M1', 'M2', 'M3']);
+    assert.ok((await ps[0].send('game:start')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
+    const [host, stayer, other] = ps;
+    host.s.disconnect();
+    other.s.disconnect();
+    await stayer.until((s) => s.room.players.filter((p) => !p.connected).length === 2);
+    assert.ok((await stayer.send('player:remove', { playerId: host.state.me })).ok);
+    await stayer.until((s) => s.room.players.length === 2 && s.screen === 'lobby');
+    assert.ok(stayer.state.room.players.find((p) => p.id === stayer.state.me).host);
+    ok('Room Master and another player close the browser: the one left can remove them and becomes Room Master');
+    assert.ok((await stayer.send('room:leave')).ok);
+    await stayer.until((s) => s === null);
+    ok('the last player can always leave the room');
+    stayer.s.disconnect();
+  }
+
   console.log('Room cleanup');
   {
     const ps = await readyRoom(['Z1', 'Z2', 'Z3']);

@@ -215,7 +215,8 @@ export function removePlayer(room, playerId) {
   if (!leaving) return room.players.length === 0;
   room.players = room.players.filter((p) => p.id !== playerId);
   if (room.players.length === 0) return true;
-  if (leaving.host) room.players[0].host = true;
+  // a new Room Master: someone who is still here if possible
+  if (leaving.host) (room.players.find((p) => p.connected) || room.players[0]).host = true;
   delete room.scores[playerId];
   delete room.stats[playerId];
   const g = room.game;
@@ -358,9 +359,12 @@ function continueWithout(room, id) {
 }
 
 /* Room Master may remove someone who has gone offline and isn't coming back.
+   If the Room Master is offline too, any player still here may do it, so nobody gets stuck.
    Throws if not allowed; the server then removes them with removePlayer. */
 export function assertCanRemove(room, hostId, targetId) {
-  requireHost(room, hostId);
+  const host = room.players.find((p) => p.host);
+  if (host && host.connected) requireHost(room, hostId);
+  else player(room, hostId);
   const target = room.players.find((p) => p.id === targetId) || fail('That player already left.');
   if (target.id === hostId) fail("You can't remove yourself. Use Leave room.");
   if (target.connected) fail('You can only remove players who are offline.');

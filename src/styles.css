@@ -314,8 +314,10 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 /* Lobby on wide screens: room card on the left (stays in view), players + Start game together on the right */
 @media (min-width: 960px) {
   .page:has(.lobby-grid) { max-width: 1080px; }
-  .lobby-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-  .lobby-grid > .room-hero { position: sticky; top: 24px; padding: 34px 20px 26px; }
+  .lobby-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
+  /* the room card is as tall as the players + Start game column, its content centred */
+  .lobby-grid > .room-hero { justify-content: center; padding: 34px 20px 26px; }
+  .lobby-side { align-self: start; }
   .lobby-side > * { order: 3; }
   .lobby-side > .lobby-players { order: 1; }
   .lobby-side > .lobby-error { order: 2; }
@@ -471,7 +473,7 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
    The page shifts left so the two sit side by side. */
 @media (min-width: 1180px) {
   .float-chat-panel { width: 360px; right: 24px; left: auto; transform: none; top: 24px; bottom: 24px; height: auto; }
-  body:has(.float-chat-panel) .page { margin-left: max(24px, calc((100vw - 760px - 384px) / 2)); margin-right: auto; }
+  body:has(.float-chat-panel) .page { margin-left: max(24px, calc((100vw - 760px - var(--chat-w, 360px) - 24px) / 2)); margin-right: auto; }
   .float-chat-spacer.open { height: 24px; }
 }
 
@@ -496,6 +498,7 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .btn-secondary.settings-top { background: #4a4270; flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* radio playing on this phone: a small 🔊 next to "Settings" */
 .settings-radio { font-size: 16px; line-height: 1; text-shadow: none; }
+.settings-leave { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 6px; padding-top: 12px; border-top: 2px solid rgba(255,255,255,.1); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .btn-secondary.settings-edit { border: 3px solid var(--ink); box-shadow: inset 0 -4px 0 rgba(0,0,0,.22), 0 4px 0 #0e0b1c, 0 0 0 3px rgba(14, 11, 28, .35); }
 .radio-preset { position: relative; }
@@ -745,3 +748,15 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 @media (prefers-reduced-motion: reduce) { .clue-picker, .sus-badge, .sus-bar i { animation: none; transition: none; } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .settings-pop .pack-summary .chip { background: var(--chip-idle); }
+
+/* Chat resizing: drag the top, left or right edge (or the top corners) */
+.chat-grip { position: absolute; z-index: 2; touch-action: none; }
+.chat-grip-top { top: -8px; left: 18px; right: 18px; height: 18px; cursor: ns-resize; display: grid; place-items: center; }
+.chat-grip-top::after { content: ''; width: 44px; height: 5px; border-radius: 999px; background: var(--teal); box-shadow: 0 0 0 2px #0e0b1c; opacity: .9; }
+.chat-grip-left, .chat-grip-right { top: 18px; bottom: 18px; width: 16px; cursor: ew-resize; }
+.chat-grip-left { left: -8px; } .chat-grip-right { right: -8px; }
+.chat-grip-tl, .chat-grip-tr { top: -8px; width: 22px; height: 22px; }
+.chat-grip-tl { left: -8px; cursor: nwse-resize; } .chat-grip-tr { right: -8px; cursor: nesw-resize; }
+@media (hover: hover) { .chat-grip-top:hover::after { opacity: 1; width: 60px; } }
+.float-chat-panel.resizing { animation: none; user-select: none; }
+.float-chat-panel.sized { transform: none; translate: none; }

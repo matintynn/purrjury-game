@@ -13,6 +13,68 @@ const EMPTY_TEXT = {
   results: 'No messages yet. GG? Rematch?',
 };
 
+/* Chat size the player dragged to, kept on this device. Clamped to the window so it always fits. */
+const SIZE_KEY = 'purrjury.chatBox';
+const MIN_W = 260, MIN_H = 200, EDGE = 8;
+const fitBox = (b) => {
+  if (!b) return null;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const width = Math.min(Math.max(b.width, MIN_W), vw - EDGE * 2);
+  const left = Math.min(Math.max(b.left, EDGE), vw - EDGE - width);
+  const bottom = Math.min(Math.max(b.bottom, EDGE), vh - EDGE - MIN_H);
+  const height = Math.min(Math.max(b.height, MIN_H), vh - EDGE - bottom);
+  return { left, width, bottom, height };
+};
+const loadBox = () => { try { return fitBox(JSON.parse(localStorage.getItem(SIZE_KEY))); } catch { return null; } };
+
+/* Drag handles on the top, left and right edges (and top corners) of the open chat. */
+function useResizableBox(panelRef) {
+  const [box, setBox] = useState(loadBox);
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    const onResize = () => setBox((b) => fitBox(b));
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  useEffect(() => {
+    // wide screens dock the page beside the chat: tell the page how wide the chat is
+    if (box) document.body.style.setProperty('--chat-w', Math.round(box.width) + 'px');
+    else document.body.style.removeProperty('--chat-w');
+  }, [box]);
+  const start = (edges) => (e) => {
+    const el = panelRef.current;
+    if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY;
+    const bottom = window.innerHeight - r.bottom;
+    let latest = null;
+    setDragging(true);
+    const move = (ev) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      let left = r.left, right = r.right, top = r.top;
+      if (edges.includes('l')) left = Math.min(r.left + dx, r.right - MIN_W);
+      if (edges.includes('r')) right = Math.max(r.right + dx, r.left + MIN_W);
+      if (edges.includes('t')) top = Math.min(r.top + dy, r.bottom - MIN_H);
+      latest = fitBox({ left, width: right - left, bottom, height: r.bottom - top });
+      setBox(latest);
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      setDragging(false);
+      if (latest) try { localStorage.setItem(SIZE_KEY, JSON.stringify(latest)); } catch { /* private mode */ }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
+  // double-click a handle to go back to the normal size
+  const reset = () => { setBox(null); try { localStorage.removeItem(SIZE_KEY); } catch { /* ignore */ } };
+  return { box, dragging, start, reset };
+}
+
 /* The game chat, floating over the bottom of the screen. Open by default; closes to a bubble
    that still shows new messages and who is typing. */
 export default function FloatingChat({ ctx, screen, yourMove = false }) {
@@ -25,6 +87,8 @@ export default function FloatingChat({ ctx, screen, yourMove = false }) {
     if (yourMove) { if (open) autoClosed.current = true; setOpen(false); }
     else if (autoClosed.current) { autoClosed.current = false; setOpen(true); }
   }, [yourMove]); // eslint-disable-line react-hooks/exhaustive-deps
+  const panelRef = useRef(null);
+  const { box, dragging, start, reset } = useResizableBox(panelRef);
   const typingText = useTyping(ctx);
   const count = (ctx.g.chat || []).filter((m) => m.kind !== 'nudge' && m.playerId !== ctx.me.id).length;
   const seen = useRef(count);
@@ -43,10 +107,17 @@ export default function FloatingChat({ ctx, screen, yourMove = false }) {
   return (
     <>
       {/* room at the bottom of the page so the chat never hides the last buttons */}
-      <div className={open ? 'float-chat-spacer open' : 'float-chat-spacer'} aria-hidden="true" />
+      <div className={open ? 'float-chat-spacer open' : 'float-chat-spacer'} aria-hidden="true"
+        style={open && box ? { '--chat-h': Math.round(box.height) + 'px' } : undefined} />
       {createPortal(
         open ? (
-          <div className="float-chat-panel" role="dialog" aria-label="Chat">
+          <div ref={panelRef} role="dialog" aria-label="Chat"
+            className={'float-chat-panel' + (box ? ' sized' : '') + (dragging ? ' resizing' : '')}
+            style={box ? { left: box.left, width: box.width, bottom: box.bottom, height: box.height, top: 'auto', right: 'auto' } : undefined}>
+            {[['top', 't'], ['left', 'l'], ['right', 'r'], ['tl', 'tl'], ['tr', 'tr']].map(([name, edges]) => (
+              <div key={name} className={'chat-grip chat-grip-' + name} aria-hidden="true" title="Drag to resize · double-click to reset"
+                onPointerDown={start(edges)} onDoubleClick={reset} />
+            ))}
             <Chat ctx={ctx} fill typingText={typingText} onClose={() => { autoClosed.current = false; setOpen(false); }} emptyText={EMPTY_TEXT[screen] || EMPTY_TEXT.discuss} />
           </div>
         ) : (

@@ -172,7 +172,7 @@ export default function App() {
     else if (view.screen === 'tie') body = <Tie ctx={ctx} />;
     else if (view.screen === 'lastchance') body = <LastChance ctx={ctx} />;
     else if (view.screen === 'results') body = <Results ctx={ctx} onLeave={leaveRoom} />;
-    if (view.screen !== 'lobby') body = <>{<Offline ctx={ctx} />}{view.notice && view.screen !== 'results' && <div role="status" className="pill" style={{ display: 'block', textTransform: 'none', textAlign: 'center', color: 'var(--yellow)', marginBottom: 14 }}>{view.notice}</div>}{body}</>;
+    if (view.screen !== 'lobby') body = <>{<Offline ctx={ctx} onLeave={leaveRoom} />}{view.notice && view.screen !== 'results' && <div role="status" className="pill" style={{ display: 'block', textTransform: 'none', textAlign: 'center', color: 'var(--yellow)', marginBottom: 14 }}>{view.notice}</div>}{body}</>;
   }
 
   return (
@@ -190,7 +190,7 @@ export default function App() {
                   <span className="room-pill-label">Room </span><span style={{ letterSpacing: '.1em', color: ACCENT }}>{view.room.code}</span>
                 </div>
               ) : <span style={{ display: 'inline-flex', gap: 2 }}><Whiskers width={26} /><Whiskers width={26} flip /></span>}
-              <SettingsMenu ctx={ctx && ctx.me ? ctx : null} onEditRoom={() => setSetupOpen(true)} />
+              <SettingsMenu ctx={ctx && ctx.me ? ctx : null} onEditRoom={() => setSetupOpen(true)} onLeave={leaveRoom} />
             </div>
           </div>
           {view !== undefined && !online && (
