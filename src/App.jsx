@@ -186,8 +186,8 @@ export default function App() {
             </div>
             <div className="topbar-right">
               {view && view.room ? (
-                <div className="pill" style={{ background: 'var(--card)', color: 'var(--cream)', textTransform: 'none' }}>
-                  Room <span style={{ letterSpacing: '.1em', color: ACCENT }}>{view.room.code}</span>
+                <div className="pill room-pill" style={{ background: 'var(--card)', color: 'var(--cream)', textTransform: 'none' }}>
+                  <span className="room-pill-label">Room </span><span style={{ letterSpacing: '.1em', color: ACCENT }}>{view.room.code}</span>
                 </div>
               ) : <span style={{ display: 'inline-flex', gap: 2 }}><Whiskers width={26} /><Whiskers width={26} flip /></span>}
               <SettingsMenu ctx={ctx && ctx.me ? ctx : null} onEditRoom={() => setSetupOpen(true)} />

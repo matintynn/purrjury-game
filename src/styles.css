@@ -465,20 +465,10 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
   .float-chat-spacer.open { height: 24px; }
 }
 
-/* Top bar: sound toggle */
+/* Top bar: Settings button and its popup */
 .topbar-right { display: flex; align-items: center; gap: 8px; }
-.settings-btn {
-  width: 46px; height: 46px; border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; padding: 0;
-  display: grid; place-items: center; position: relative; isolation: isolate; flex: none;
-  background: var(--yellow); border: 3px solid rgba(14, 11, 28, .6);
-  box-shadow: inset 0 -4px 0 rgba(0,0,0,.18), 0 4px 0 #0e0b1c;
-  transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
-}
-.settings-btn::before { content: ''; position: absolute; left: 22%; right: 22%; top: 5px; height: 30%; border-radius: 999px; background: rgba(255,255,255,.45); z-index: -1; }
-.settings-btn span { transition: transform .4s ease; }
-@media (hover: hover) { .settings-btn:hover { filter: brightness(1.08); transform: translateY(-1px); } .settings-btn:hover span { transform: rotate(60deg); } }
-.settings-btn:active { transform: translateY(3px); box-shadow: inset 0 -4px 0 rgba(0,0,0,.18), 0 1px 0 #0e0b1c; }
-.settings-btn:focus-visible { outline: 3px solid var(--cream); outline-offset: 2px; }
+.room-pill { white-space: nowrap; }
+@media (max-width: 420px) { .room-pill-label { display: none; } }
 .settings-overlay {
   position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: rgba(14, 11, 28, .72); animation: fadeIn .2s ease-out;
@@ -492,10 +482,17 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .settings-summary { gap: 10px; padding: 14px 14px 16px; border-radius: var(--r-card); background: #4a4270; color: var(--cream); }
 .settings-summary .pack-summary .chip { background: var(--chip-idle); }
 .settings-summary .caption { color: var(--muted); }
-.settings-btn-edit { border: 3px solid var(--ink); box-shadow: inset 0 -4px 0 rgba(0,0,0,.18), 0 4px 0 #0e0b1c, 0 0 0 3px rgba(14, 11, 28, .35); }
+.btn-secondary.settings-edit, .btn-secondary.settings-top { background: var(--yellow); flex: none; }
+.btn-secondary.settings-edit { border: 3px solid var(--ink); box-shadow: inset 0 -4px 0 rgba(0,0,0,.22), 0 4px 0 #0e0b1c, 0 0 0 3px rgba(14, 11, 28, .35); }
+.radio-preset { position: relative; }
+.radio-room-tag {
+  position: absolute; top: -9px; right: -6px; font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: .06em;
+  padding: 2px 6px; border-radius: 999px; background: var(--teal); color: var(--ink); border: 2px solid var(--ink);
+}
+.fm-own { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .settings-pop-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 @keyframes popIn { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .settings-overlay, .settings-pop { animation: none; } .settings-btn span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .settings-overlay, .settings-pop { animation: none; } }
 
 /* Lobby: game settings */
 .settings-label { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }

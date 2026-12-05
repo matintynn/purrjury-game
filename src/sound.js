@@ -3,30 +3,24 @@
    - the room radio: little music loops the Room Master picks. Every phone plays the same
      station in step (timed from the server's clock); each phone has its own on/off and volume. */
 
-const SFX_KEY = 'purrjury.sound';
-const MUSIC_KEY = 'purrjury.music';
 const VOL_KEY = 'purrjury.volume';
+const MINE_KEY = 'purrjury.myStation'; // { code, station }: this phone's own station for a room ('' = no room)
 const readVol = () => { const v = parseFloat(localStorage.getItem(VOL_KEY)); return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5; };
 
-let sfxOn = localStorage.getItem(SFX_KEY) !== 'off';
-let musicOn = localStorage.getItem(MUSIC_KEY) !== 'off';
+const sfxOn = true;  // sound effects are part of the game: always on
+const musicOn = true; // the radio is turned off with its OFF preset or the volume
 let volume = readVol();
+let mine = (() => { try { return JSON.parse(localStorage.getItem(MINE_KEY)) || null; } catch { return null; } })();
 const listeners = new Set();
-const emit = () => listeners.forEach((fn) => fn({ sfx: sfxOn, music: musicOn, volume }));
+const emit = () => listeners.forEach((fn) => fn({ volume, mine }));
 export const onSoundChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
-export const soundOn = () => sfxOn;
-export function setSoundOn(on) {
-  sfxOn = !!on;
-  localStorage.setItem(SFX_KEY, sfxOn ? 'on' : 'off');
-  emit();
-  if (sfxOn) play('pop');
-}
-export const radioOn = () => musicOn;
-export function setRadioOn(on) {
-  musicOn = !!on;
-  localStorage.setItem(MUSIC_KEY, musicOn ? 'on' : 'off');
-  applyMusicGain();
+/* This phone's own station: players can listen to something other than the Room Master's pick.
+   null = follow the room. Kept per room code, so a new room starts on the room's station. */
+export const getMyStation = (code) => (mine && mine.code === (code || '') ? mine.station : null);
+export function setMyStation(code, station) {
+  mine = station ? { code: code || '', station } : null;
+  if (mine) localStorage.setItem(MINE_KEY, JSON.stringify(mine)); else localStorage.removeItem(MINE_KEY);
   emit();
 }
 export const getVolume = () => volume;

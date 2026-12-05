@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { send } from '../socket.js';
-import { play, soundOn, setSoundOn, onSoundChange, getVolume, setVolume, radioOn, setRadioOn, STATIONS, FUNNY } from '../sound.js';
+import { onSoundChange, getVolume, setVolume, getMyStation, setMyStation, STATIONS } from '../sound.js';
 
 /* The pieces of the Room Master's setup (players, words, radio) and the lobby summary. */
 const SAVED_KEY = 'purrjury.customPairs'; // the Room Master's own pairs, kept on their phone for next time
@@ -133,21 +133,33 @@ export function WordsStep({ ctx, err, setErr }) {
 }
 
 const useSoundPrefs = () => {
-  const [p, setP] = useState({ sfx: soundOn(), music: radioOn(), volume: getVolume() });
+  const [p, setP] = useState({ volume: getVolume() });
   useEffect(() => onSoundChange(setP), []);
   return p;
 };
 
-/* Step 3 (and the ⚙️ popup): the room's FM radio. The Room Master tunes it for everyone;
-   each phone can listen or not, and sets its own volume. */
+/* PURR FM. The Room Master tunes the room's station (canTune); everyone hears it unless they pick
+   their own station on their phone, which only changes what that phone plays. Each phone has its
+   own volume. Outside a room (ctx null) it's just this phone's radio. */
 export function RadioPanel({ ctx, canTune }) {
   const prefs = useSoundPrefs();
-  const radio = (ctx && ctx.view.room.radio) || { station: 'off' };
-  const st = STATIONS.find((x) => x.id === radio.station);
+  const code = ctx ? ctx.view.room.code : '';
+  const room = ctx ? (ctx.view.room.radio || { station: 'off' }) : null;
+  const mine = getMyStation(code);
+  const hearing = mine || (room ? room.station : 'off');
+  const st = STATIONS.find((x) => x.id === hearing);
+  const roomSt = room && STATIONS.find((x) => x.id === room.station);
   const [err, setErr] = useState('');
-  const tune = async (id) => { const r = (await send('radio:set', { station: id })) || {}; setErr(r.error || ''); };
+  const pick = async (id) => {
+    if (canTune) { // the Room Master changes the station for the whole room
+      setMyStation(code, null);
+      const r = (await send('radio:set', { station: id })) || {};
+      setErr(r.error || '');
+      return;
+    }
+    setMyStation(code, room && id === room.station ? null : id); // picking the room's station = follow the room again
+  };
   const vol = Math.round(prefs.volume * 100);
-  const live = !!st && prefs.music;
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="fm">
@@ -158,67 +170,43 @@ export function RadioPanel({ ctx, canTune }) {
         <div className="fm-display" aria-live="polite">
           <div className="fm-freq">{st ? st.freq : '--.-'}<small>FM</small></div>
           <div className="fm-name">{st ? st.name : 'Radio off'}</div>
-          <div className="fm-desc">{st ? st.desc : canTune ? 'Pick a station below' : 'The Room Master can turn it on'}</div>
-          <div className={'fm-eq' + (live ? ' live' : '')} aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} />)}</div>
+          <div className="fm-desc">{st ? st.desc : 'Pick a station below'}</div>
+          <div className={'fm-eq' + (st && vol > 0 ? ' live' : '')} aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} />)}</div>
         </div>
         <div className="fm-dial" aria-hidden="true">
           <span className="fm-needle" style={{ left: st ? 10 + STATIONS.indexOf(st) * 26.6 + '%' : '3%' }} />
         </div>
-        {canTune ? (
-          <div className="radio-presets" role="radiogroup" aria-label="Room radio station">
-            {STATIONS.map((x) => (
-              <button key={x.id} type="button" role="radio" aria-checked={radio.station === x.id}
-                className={'radio-preset' + (radio.station === x.id ? ' on' : '')} onClick={() => tune(x.id)}>
-                <b>{x.freq}</b><span>{x.name}</span>
-              </button>
-            ))}
-            <button type="button" role="radio" aria-checked={radio.station === 'off'}
-              className={'radio-preset off' + (radio.station === 'off' ? ' on' : '')} onClick={() => tune('off')}>
-              <b>OFF</b><span>No music</span>
+        <div className="radio-presets" role="radiogroup" aria-label={canTune ? 'Room radio station' : 'Station on this phone'}>
+          {[...STATIONS, { id: 'off', freq: 'OFF', name: canTune ? 'No music' : 'Silence' }].map((x) => (
+            <button key={x.id} type="button" role="radio" aria-checked={hearing === x.id}
+              className={'radio-preset' + (x.id === 'off' ? ' off' : '') + (hearing === x.id ? ' on' : '')} onClick={() => pick(x.id)}>
+              <b>{x.freq}</b><span>{x.name}</span>
+              {room && !canTune && room.station === x.id && <i className="radio-room-tag">ROOM</i>}
             </button>
-          </div>
-        ) : (
-          <div className="caption center">The Room Master picks the station for everyone.</div>
+          ))}
+        </div>
+        {ctx && (
+          canTune
+            ? <div className="caption center">You pick the station for the whole room. Players can switch their own phone.</div>
+            : mine
+              ? (
+                <div className="fm-own">
+                  <span className="caption">Only your phone. The room is on {roomSt ? roomSt.freq + ' ' + roomSt.name : 'no music'}.</span>
+                  <button type="button" className="btn-secondary" onClick={() => setMyStation(code, null)}>Back to room station</button>
+                </div>
+              )
+              : <div className="caption center">You're on the Room Master's station. Pick another to play your own.</div>
         )}
       </div>
       {err && <div role="alert" className="error">{err}</div>}
 
       <div className="setup-block">
-        <label className="own-toggle" style={{ padding: 0, background: 'none' }}>
-          <input type="checkbox" checked={prefs.music} onChange={(e) => setRadioOn(e.target.checked)} />
-          <span><b>Play the radio on this phone</b><span className="caption" style={{ display: 'block' }}>Everyone in the room hears the same station.</span></span>
+        <label htmlFor="pj-volume" className="setup-q" style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <span>Radio volume on this phone</span><span style={{ color: 'var(--yellow)' }}>{vol}%</span>
         </label>
-        <div className={prefs.music ? '' : 'is-off'} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label htmlFor="pj-volume" className="setup-q" style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span>Radio volume</span><span style={{ color: 'var(--yellow)' }}>{vol}%</span>
-          </label>
-          <input id="pj-volume" type="range" min="0" max="100" step="5" value={vol} disabled={!prefs.music} className="volume-slider"
-            style={{ '--fill': vol + '%' }} onChange={(e) => setVolume(Number(e.target.value) / 100)} />
-        </div>
+        <input id="pj-volume" type="range" min="0" max="100" step="5" value={vol} className="volume-slider"
+          style={{ '--fill': vol + '%' }} onChange={(e) => setVolume(Number(e.target.value) / 100)} />
       </div>
-      <SfxRow />
-    </div>
-  );
-}
-
-/* Sound effects on this phone: taps, turns, the vote drama and the silly cartoon noises. */
-export function SfxRow() {
-  const prefs = useSoundPrefs();
-  const [last, setLast] = useState('');
-  const tryOne = () => {
-    const pool = FUNNY.filter((n) => n !== last);
-    const n = pool[Math.floor(Math.random() * pool.length)];
-    setLast(n); play(n);
-  };
-  return (
-    <div className="setup-block">
-      <label className="own-toggle" style={{ padding: 0, background: 'none' }}>
-        <input type="checkbox" checked={prefs.sfx} onChange={(e) => setSoundOn(e.target.checked)} />
-        <span><b>Funny sound effects</b><span className="caption" style={{ display: 'block' }}>Boings, honks, vine booms… and a fart or two.</span></span>
-      </label>
-      <button type="button" className="btn-secondary" style={{ alignSelf: 'flex-start', background: 'var(--yellow)' }} disabled={!prefs.sfx} onClick={tryOne}>
-        Try a sound{last ? ' (' + last + ')' : ''}
-      </button>
     </div>
   );
 }
@@ -229,7 +217,7 @@ const radioChip = (radio) => {
 };
 
 /* The lobby card: what's set for this room. The Room Master can open the setup again. */
-export function SettingsSummary({ ctx, onEdit }) {
+export function SettingsSummary({ ctx, onEdit, editLabel = 'Settings' }) {
   const { view, isHost } = ctx;
   const { settings, packs, poolSize, customCount } = view.room;
   const max = settings.maxPlayers || MAX_ROOM;
@@ -240,9 +228,7 @@ export function SettingsSummary({ ctx, onEdit }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div style={{ fontWeight: 800, fontSize: 17 }}>Game settings</div>
         {isHost && onEdit && (
-          <button type="button" className="settings-btn settings-btn-edit" onClick={onEdit} aria-label="Edit settings" title="Edit settings">
-            <span aria-hidden="true">⚙️</span>
-          </button>
+          <button type="button" className="btn-secondary settings-edit" onClick={onEdit} aria-label="Edit game settings">{editLabel}</button>
         )}
       </div>
       <div className="pack-summary">

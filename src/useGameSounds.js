@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { play, tuneRadio } from './sound.js';
+import { play, tuneRadio, getMyStation, onSoundChange } from './sound.js';
+import { useState } from 'react';
 
 /* Sounds for what happens in the room, worked out from each new state so every phone hears them:
    someone joins (meow), gets ready (boing), the game starts (slide whistle), a clue lands (blip),
@@ -42,9 +43,14 @@ export default function useGameSounds(view) {
     for (const [e, n] of Object.entries(now.reactions)) if (n > (before.reactions[e] || 0) && REACTION_SOUNDS[e]) { play(REACTION_SOUNDS[e]); break; }
   }, [view]);
 
-  // the room radio: same station, in step, on every phone
-  const station = view && view.room && view.room.radio ? view.room.radio.station : null;
-  const since = view && view.room && view.room.radio ? view.room.radio.since : 0;
+  // the room radio: the Room Master's station, in step on every phone, unless this phone picked its own
+  const code = view && view.room ? view.room.code : '';
+  const [, bump] = useState(0);
+  useEffect(() => onSoundChange(() => bump((n) => n + 1)), []);
+  const roomRadio = view && view.room && view.room.radio;
+  const own = view === undefined ? null : getMyStation(code);
+  const station = own || (roomRadio ? roomRadio.station : null);
+  const since = roomRadio ? roomRadio.since : 0;
   const offset = useRef(0);
   if (view && view.serverNow) offset.current = view.serverNow - Date.now();
   useEffect(() => {
@@ -55,7 +61,7 @@ export default function useGameSounds(view) {
   // a soft pop on every candy button tap
   useEffect(() => {
     const onClick = (e) => {
-      const b = e.target.closest && e.target.closest('.btn, .btn-secondary, .pack-card, .stepper-btn, .radio-preset, .settings-btn, .clue-picker button');
+      const b = e.target.closest && e.target.closest('.btn, .btn-secondary, .pack-card, .stepper-btn, .radio-preset, .clue-picker button');
       if (b && !b.disabled) play('pop');
     };
     document.addEventListener('click', onClick, true);
