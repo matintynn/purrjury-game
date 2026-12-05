@@ -12,7 +12,7 @@ const musicOn = true; // the radio is turned off with its OFF preset or the volu
 let volume = readVol();
 let mine = (() => { try { return JSON.parse(localStorage.getItem(MINE_KEY)) || null; } catch { return null; } })();
 const listeners = new Set();
-const emit = () => listeners.forEach((fn) => fn({ volume, mine }));
+const emit = () => listeners.forEach((fn) => fn({ volume, mine, ...radioStatus() }));
 export const onSoundChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
 /* This phone's own station: players can listen to something other than the Room Master's pick.
@@ -50,7 +50,7 @@ function ctx() {
     musicBus = ac.createGain(); musicBus.connect(comp);
     applyMusicGain();
     debug.ctx = ac; debug.sfxBus = sfxBus; debug.musicBus = musicBus;
-    ac.onstatechange = () => startRadioIfWaiting();
+    ac.onstatechange = () => { startRadioIfWaiting(); emit(); };
   }
   if (ac.state === 'suspended') ac.resume().catch(() => {});
   return ac;
@@ -322,7 +322,12 @@ export function tuneRadio(tuning) {
   stopRadio();
   if (key) startRadioIfWaiting();
 }
-function stopRadio() { clearInterval(radio.timer); radio.timer = null; radio.key = ''; radio.song = null; }
+function stopRadio() { const was = !!radio.timer; clearInterval(radio.timer); radio.timer = null; radio.key = ''; radio.song = null; if (was) emit(); }
+/* What this phone's radio is doing, for the "now playing" Settings button. */
+export function radioStatus() {
+  const id = radio.key ? radio.key.split('@')[0] : null;
+  return { playing: !!(radio.timer && ac && ac.state === 'running' && volume > 0), station: STATIONS.find((x) => x.id === id) || null };
+}
 function startRadioIfWaiting() {
   const w = radio.want;
   if (!w || radio.timer || !ac || ac.state !== 'running') return;
@@ -351,4 +356,5 @@ function startRadioIfWaiting() {
   };
   tick();
   radio.timer = setInterval(tick, 40);
+  emit();
 }

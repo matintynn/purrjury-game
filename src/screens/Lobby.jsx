@@ -46,7 +46,7 @@ export default function Lobby({ ctx, onLeave }) {
 
   return (
     <div className="stack fade">
-      <div className="card stack center room-hero" style={{ gap: 10 }}>
+      <div className="stack center room-hero" style={{ gap: 10 }}>
         <div className="room-hero-eyebrow">welcome to</div>
         <h1 className="room-hero-name">{view.room.name}</h1>
         <div className="room-hero-label">Room code</div>

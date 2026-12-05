@@ -1,8 +1,8 @@
 /* PURRJURY styles. Values come from design-tokens.json and the reference prototypes. */
 :root {
-  --bg: #1d1830;
+  --bg: #2b2547;      /* the old card colour: the whole page now sits on it */
   --bg-dots: rgba(255, 255, 255, 0.07);
-  --card: #2b2547;
+  --card: #3a3263;    /* cards one shade lighter so they still stand out */
   --card-shadow: #0e0b1c;
   --chip-idle: #15112a;
   --cream: #fdf6e3;
@@ -304,12 +304,7 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 
 /* Lobby header: room name and code you can read from across the table */
 .room-hero {
-  position: relative; overflow: hidden; padding: 22px 16px 18px;
-  background:
-    radial-gradient(120% 80% at 0% 0%, rgba(155, 140, 255, 0.35), transparent 60%),
-    radial-gradient(120% 80% at 100% 0%, rgba(255, 107, 91, 0.3), transparent 60%),
-    var(--card);
-  border: 2px solid rgba(255, 201, 77, 0.45);
+  position: relative; padding: 6px 0 10px; width: 100%;  /* no box: it sits right on the page */
 }
 .room-hero-eyebrow { font-family: var(--script); font-size: 22px; color: var(--yellow); line-height: 1; }
 .room-hero-name {
@@ -483,7 +478,19 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .settings-summary .pack-summary .chip { background: var(--chip-idle); }
 .settings-summary .caption { color: var(--muted); }
 .btn-secondary.settings-edit { background: var(--yellow); flex: none; }
-.btn-secondary.settings-top { background: #4a4270; flex: none; }
+.btn-secondary.settings-top { background: #4a4270; flex: none; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+/* radio "now playing": little dancing bars inside the Settings button, plus the station on wider screens */
+.mini-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
+.mini-eq i { width: 3px; height: 5px; border-radius: 2px; background: var(--teal); box-shadow: 0 0 0 1px #1d1830; animation: miniEq .8s ease-in-out infinite; }
+@keyframes miniEq { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+.mini-eq i:nth-child(2) { animation-delay: -.25s; } .mini-eq i:nth-child(3) { animation-delay: -.5s; } .mini-eq i:nth-child(4) { animation-delay: -.12s; }
+.settings-now {
+  font-size: 12px; font-weight: 800; color: var(--teal); text-shadow: none; padding-left: 8px;
+  border-left: 2px solid rgba(255,255,255,.25); max-width: 150px; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 520px) { .settings-now { display: none; } }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: reduce) { .mini-eq i { animation: none; height: 10px; } .mini-eq i:nth-child(2n) { height: 14px; } }
 .btn-secondary.settings-edit { border: 3px solid var(--ink); box-shadow: inset 0 -4px 0 rgba(0,0,0,.22), 0 4px 0 #0e0b1c, 0 0 0 3px rgba(14, 11, 28, .35); }
 .radio-preset { position: relative; }
 .radio-room-tag {
