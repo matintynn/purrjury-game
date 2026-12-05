@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { send } from '../socket.js';
-import { play, soundOn, setSoundOn, onSoundChange, getVolume, setVolume } from '../sound.js';
+import { play, soundOn, setSoundOn, onSoundChange, getVolume, setVolume, radioOn, setRadioOn, STATIONS, FUNNY } from '../sound.js';
 
-/* The pieces of the Room Master's setup (players, words, sound) and the lobby summary. */
+/* The pieces of the Room Master's setup (players, words, radio) and the lobby summary. */
 const SAVED_KEY = 'purrjury.customPairs'; // the Room Master's own pairs, kept on their phone for next time
 const loadSaved = () => { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; } };
 export const MIN_ROOM = 3;
@@ -45,13 +45,15 @@ export function PlayersStep({ ctx, setErr }) {
   );
 }
 
-/* Step 2: word packs and the Room Master's own pairs. */
+/* Step 2: word packs and, if the Room Master wants, their own pairs. */
 export function WordsStep({ ctx, err, setErr }) {
   const { settings, packs, poolSize } = ctx.view.room;
   const [majority, setMajority] = useState('');
   const [undercover, setUndercover] = useState('');
   const [saved, setSaved] = useState(loadSaved);
   const update = async (patch) => setErr((await updateSettings(patch)).error || '');
+  const [useOwn, setUseOwn] = useState(settings.useCustom); // flips straight away, the server catches up
+  useEffect(() => setUseOwn(settings.useCustom), [settings.useCustom]);
 
   // Keep the host's pairs on this phone so they're ready next game night.
   useEffect(() => {
@@ -72,7 +74,7 @@ export function WordsStep({ ctx, err, setErr }) {
   const canLoad = saved.length > 0 && JSON.stringify(saved) !== JSON.stringify(settings.customPairs);
 
   return (
-    <div className="stack" style={{ gap: 12 }}>
+    <div className="stack" style={{ gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
         <div className="settings-label">Word packs</div>
         <div className="caption" style={poolSize ? null : { color: 'var(--accent)' }}>{poolSize} pair{poolSize === 1 ? '' : 's'} in play</div>
@@ -82,85 +84,149 @@ export function WordsStep({ ctx, err, setErr }) {
           const on = settings.packs.includes(p.id);
           return (
             <button key={p.id} type="button" className={'pack-card' + (on ? ' on' : '')} aria-pressed={on} onClick={() => togglePack(p.id)}>
-              <span className="pack-emoji" aria-hidden="true">{p.emoji}</span>
+              {on && <span className="pack-check" aria-hidden="true">✓</span>}
               <span className="pack-name">{p.name}</span>
               <span className="pack-desc">{p.desc}</span>
-              <span className="pack-count">{p.size} pairs {on ? '✓' : ''}</span>
+              <span className="pack-count">{p.size} pairs</span>
             </button>
           );
         })}
       </div>
 
-      <div className="settings-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 4 }}>
-        <span>My own pairs ({settings.customPairs.length})</span>
-        <label className="switch">
-          <input type="checkbox" checked={settings.useCustom} onChange={(e) => update({ useCustom: e.target.checked })} />
-          <span>Use them</span>
-        </label>
-      </div>
-      <div className="caption" style={{ marginTop: -6 }}>Inside jokes welcome! Only you can see these words, so you'll know them when you play.</div>
-      <form onSubmit={addPair} className="pair-form">
-        <input id="pj-pair-a" aria-label="Majority word" placeholder="Majority word" value={majority} maxLength={24}
-          onChange={(e) => { setMajority(e.target.value); setErr(''); }} autoComplete="off" />
-        <input aria-label="Undercover word" placeholder="Undercover word" value={undercover} maxLength={24}
-          onChange={(e) => { setUndercover(e.target.value); setErr(''); }} autoComplete="off" />
-        <button type="submit" className="btn-secondary" style={{ background: 'var(--teal)' }} disabled={!majority.trim() || !undercover.trim()}>Add</button>
-      </form>
-      {err && <div role="alert" className="error" style={{ marginTop: -4 }}>{err}</div>}
-      {settings.customPairs.length > 0 && (
-        <div className="pair-list">
-          {settings.customPairs.map((p, i) => (
-            <div key={p.majority + '|' + p.undercover} className="pair-row">
-              <span className="ellipsis"><b>{p.majority}</b> <span className="caption">vs</span> <b style={{ color: 'var(--accent)' }}>{p.undercover}</b></span>
-              <button type="button" className="pair-remove" onClick={() => removePair(i)} aria-label={'Remove ' + p.majority + ' vs ' + p.undercover}>Remove</button>
+      <label className="own-toggle">
+        <input type="checkbox" checked={useOwn} onChange={(e) => { setUseOwn(e.target.checked); update({ useCustom: e.target.checked }); }} />
+        <span>
+          <b>My own pairs{settings.customPairs.length ? ' (' + settings.customPairs.length + ')' : ''}</b>
+          <span className="caption" style={{ display: 'block' }}>Inside jokes welcome! Only you see these words.</span>
+        </span>
+      </label>
+      {useOwn && (
+        <div className="stack own-pairs" style={{ gap: 10 }}>
+          <form onSubmit={addPair} className="pair-form">
+            <input id="pj-pair-a" aria-label="Majority word" placeholder="Majority word" value={majority} maxLength={24}
+              onChange={(e) => { setMajority(e.target.value); setErr(''); }} autoComplete="off" />
+            <input aria-label="Undercover word" placeholder="Undercover word" value={undercover} maxLength={24}
+              onChange={(e) => { setUndercover(e.target.value); setErr(''); }} autoComplete="off" />
+            <button type="submit" className="btn-secondary pair-btn" style={{ background: 'var(--teal)' }} disabled={!majority.trim() || !undercover.trim()}>Add</button>
+          </form>
+          {settings.customPairs.length > 0 && (
+            <div className="pair-list">
+              {settings.customPairs.map((p, i) => (
+                <div key={p.majority + '|' + p.undercover} className="pair-row">
+                  <span className="ellipsis"><b>{p.majority}</b> <span className="caption">vs</span> <b style={{ color: 'var(--accent)' }}>{p.undercover}</b></span>
+                  <button type="button" className="btn-secondary pair-btn" onClick={() => removePair(i)} aria-label={'Remove ' + p.majority + ' vs ' + p.undercover}>Remove</button>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
+          {canLoad && (
+            <button type="button" className="btn-secondary" style={{ alignSelf: 'flex-start' }}
+              onClick={() => update({ customPairs: [...settings.customPairs, ...saved], useCustom: true })}>
+              Add my saved pairs ({saved.length})
+            </button>
+          )}
         </div>
       )}
-      {canLoad && (
-        <button type="button" className="btn-secondary" style={{ alignSelf: 'flex-start' }}
-          onClick={() => update({ customPairs: [...settings.customPairs, ...saved], useCustom: true })}>
-          Add my saved pairs ({saved.length})
-        </button>
-      )}
+      {err && <div role="alert" className="error" style={{ marginTop: -4 }}>{err}</div>}
     </div>
   );
 }
 
-/* Step 3: sound effects on this phone. */
-export function SoundStep({ hint = true }) {
-  const [on, setOn] = useState(soundOn());
-  const [vol, setVol] = useState(Math.round(getVolume() * 100));
-  useEffect(() => onSoundChange(setOn), []);
-  const pick = (value) => { if (value !== on) setSoundOn(value); };
+const useSoundPrefs = () => {
+  const [p, setP] = useState({ sfx: soundOn(), music: radioOn(), volume: getVolume() });
+  useEffect(() => onSoundChange(setP), []);
+  return p;
+};
+
+/* Step 3 (and the ⚙️ popup): the room's FM radio. The Room Master tunes it for everyone;
+   each phone can listen or not, and sets its own volume. */
+export function RadioPanel({ ctx, canTune }) {
+  const prefs = useSoundPrefs();
+  const radio = (ctx && ctx.view.room.radio) || { station: 'off' };
+  const st = STATIONS.find((x) => x.id === radio.station);
+  const [err, setErr] = useState('');
+  const tune = async (id) => { const r = (await send('radio:set', { station: id })) || {}; setErr(r.error || ''); };
+  const vol = Math.round(prefs.volume * 100);
+  const live = !!st && prefs.music;
   return (
     <div className="stack" style={{ gap: 14 }}>
-      <div className="sound-choice" role="radiogroup" aria-label="Sound effects">
-        <button type="button" role="radio" aria-checked={on} className={'sound-card' + (on ? ' on' : '')} onClick={() => pick(true)}>
-          <span className="sound-card-emoji" aria-hidden="true">🔊</span><b>Sounds on</b>
-          <span className="caption">Drumrolls, dings and your-turn alerts</span>
-        </button>
-        <button type="button" role="radio" aria-checked={!on} className={'sound-card' + (!on ? ' on' : '')} onClick={() => pick(false)}>
-          <span className="sound-card-emoji" aria-hidden="true">🔇</span><b>Silent</b>
-          <span className="caption">No sounds on this phone</span>
-        </button>
+      <div className="fm">
+        <div className="fm-top">
+          <span className="fm-brand">PURR FM</span>
+          <span className={'fm-led' + (st ? ' on' : '')} aria-hidden="true" />
+        </div>
+        <div className="fm-display" aria-live="polite">
+          <div className="fm-freq">{st ? st.freq : '--.-'}<small>FM</small></div>
+          <div className="fm-name">{st ? st.name : 'Radio off'}</div>
+          <div className="fm-desc">{st ? st.desc : canTune ? 'Pick a station below' : 'The Room Master can turn it on'}</div>
+          <div className={'fm-eq' + (live ? ' live' : '')} aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} />)}</div>
+        </div>
+        <div className="fm-dial" aria-hidden="true">
+          <span className="fm-needle" style={{ left: st ? 10 + STATIONS.indexOf(st) * 26.6 + '%' : '3%' }} />
+        </div>
+        {canTune ? (
+          <div className="radio-presets" role="radiogroup" aria-label="Room radio station">
+            {STATIONS.map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={radio.station === x.id}
+                className={'radio-preset' + (radio.station === x.id ? ' on' : '')} onClick={() => tune(x.id)}>
+                <b>{x.freq}</b><span>{x.name}</span>
+              </button>
+            ))}
+            <button type="button" role="radio" aria-checked={radio.station === 'off'}
+              className={'radio-preset off' + (radio.station === 'off' ? ' on' : '')} onClick={() => tune('off')}>
+              <b>OFF</b><span>No music</span>
+            </button>
+          </div>
+        ) : (
+          <div className="caption center">The Room Master picks the station for everyone.</div>
+        )}
       </div>
-      <div className={'setup-block' + (on ? '' : ' is-off')}>
-        <label htmlFor="pj-volume" className="setup-q" style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>Volume</span><span style={{ color: 'var(--yellow)' }}>{vol}%</span>
+      {err && <div role="alert" className="error">{err}</div>}
+
+      <div className="setup-block">
+        <label className="own-toggle" style={{ padding: 0, background: 'none' }}>
+          <input type="checkbox" checked={prefs.music} onChange={(e) => setRadioOn(e.target.checked)} />
+          <span><b>Play the radio on this phone</b><span className="caption" style={{ display: 'block' }}>Everyone in the room hears the same station.</span></span>
         </label>
-        <input id="pj-volume" type="range" min="0" max="100" step="5" value={vol} disabled={!on} className="volume-slider"
-          style={{ '--fill': vol + '%' }}
-          onChange={(e) => { const v = Number(e.target.value); setVol(v); setVolume(v / 100); }}
-          onPointerUp={() => play('ding')} onKeyUp={() => play('pop')} />
-        <button type="button" className="btn-secondary" style={{ alignSelf: 'center', background: 'var(--yellow)' }} disabled={!on} onClick={() => play('fanfare')}>
-          🎺 Test sound
-        </button>
+        <div className={prefs.music ? '' : 'is-off'} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <label htmlFor="pj-volume" className="setup-q" style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>Radio volume</span><span style={{ color: 'var(--yellow)' }}>{vol}%</span>
+          </label>
+          <input id="pj-volume" type="range" min="0" max="100" step="5" value={vol} disabled={!prefs.music} className="volume-slider"
+            style={{ '--fill': vol + '%' }} onChange={(e) => setVolume(Number(e.target.value) / 100)} />
+        </div>
       </div>
-      {hint && <div className="caption center">Just for your phone. You can change this any time with the ⚙️ button at the top.</div>}
+      <SfxRow />
     </div>
   );
 }
+
+/* Sound effects on this phone: taps, turns, the vote drama and the silly cartoon noises. */
+export function SfxRow() {
+  const prefs = useSoundPrefs();
+  const [last, setLast] = useState('');
+  const tryOne = () => {
+    const pool = FUNNY.filter((n) => n !== last);
+    const n = pool[Math.floor(Math.random() * pool.length)];
+    setLast(n); play(n);
+  };
+  return (
+    <div className="setup-block">
+      <label className="own-toggle" style={{ padding: 0, background: 'none' }}>
+        <input type="checkbox" checked={prefs.sfx} onChange={(e) => setSoundOn(e.target.checked)} />
+        <span><b>Funny sound effects</b><span className="caption" style={{ display: 'block' }}>Boings, honks, vine booms… and a fart or two.</span></span>
+      </label>
+      <button type="button" className="btn-secondary" style={{ alignSelf: 'flex-start', background: 'var(--yellow)' }} disabled={!prefs.sfx} onClick={tryOne}>
+        Try a sound{last ? ' (' + last + ')' : ''}
+      </button>
+    </div>
+  );
+}
+
+const radioChip = (radio) => {
+  const st = radio && STATIONS.find((x) => x.id === radio.station);
+  return st ? <span className="chip">📻 {st.freq} {st.name}</span> : null;
+};
 
 /* The lobby card: what's set for this room. The Room Master can open the setup again. */
 export function SettingsSummary({ ctx, onEdit }) {
@@ -178,8 +244,9 @@ export function SettingsSummary({ ctx, onEdit }) {
       <div className="pack-summary">
         <span className="chip">👥 Up to {max} players</span>
         {settings.twoUndercovers && max >= TWO_FROM && <span className="chip">🕵️ Two Undercovers at {TWO_FROM}+</span>}
-        {on.map((p) => <span key={p.id} className="chip">{p.emoji} {p.name}</span>)}
+        {on.map((p) => <span key={p.id} className="chip">{p.name}</span>)}
         {settings.useCustom && custom > 0 && <span className="chip">✏️ {custom} custom pair{custom === 1 ? '' : 's'}</span>}
+        {radioChip(view.room.radio)}
       </div>
       <div className="caption">{poolSize} word pairs in play.{isHost ? '' : ' The Room Master picks these.'}</div>
     </div>

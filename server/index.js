@@ -207,6 +207,7 @@ io.on('connection', (socket) => {
   act('sus:set', (room, pid, { targetId }) => G.setSus(room, pid, targetId ?? null));
   act('guess:submit', (room, pid, { text }) => G.submitGuess(room, pid, text));
   act('settings:update', (room, pid, { patch }) => G.updateSettings(room, pid, patch));
+  act('radio:set', (room, pid, { station }) => G.setRadio(room, pid, station));
   act('pair:add', (room, pid, { pair }) => G.addCustomPair(room, pid, pair));
 
   // "Bo is typing…": passed straight to the other players, never stored.

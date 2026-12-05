@@ -515,6 +515,13 @@ try {
     assert.ok((await h.send('setup:done')).ok);
     await x.until((s) => s.room.setupDone === true);
     ok('the first-time setup is marked done by the Room Master only');
+    assert.equal(h.state.room.radio.station, 'lofi');
+    assert.match((await x.send('radio:set', { station: 'chip' })).error, /Room Master/);
+    assert.match((await h.send('radio:set', { station: 'polka' })).error, /stations/);
+    assert.ok((await h.send('radio:set', { station: 'jazz' })).ok);
+    await x.until((s) => s.room.radio.station === 'jazz');
+    assert.ok(typeof x.state.serverNow === 'number' && x.state.room.radio.since <= x.state.serverNow);
+    ok('the Room Master tunes the room radio; everyone gets the station and when it started');
     assert.match((await h.send('settings:update', { patch: { maxPlayers: 2 } })).error, /between 3 and 10/);
     assert.ok((await h.send('settings:update', { patch: { maxPlayers: 3 } })).ok);
     await h.until((s) => s.room.settings.maxPlayers === 3);

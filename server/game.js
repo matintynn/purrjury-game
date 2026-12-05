@@ -87,7 +87,7 @@ const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 /* ---------- room settings (Room Master, between games) ---------- */
 export const CUSTOM_MAX = 60;  // custom pairs per room
 export const WORD_MAX = 24;    // characters per custom word
-export const DEFAULT_SETTINGS = { packs: DEFAULT_PACKS, customPairs: [], useCustom: true, twoUndercovers: true, maxPlayers: MAX_PLAYERS };
+export const DEFAULT_SETTINGS = { packs: DEFAULT_PACKS, customPairs: [], useCustom: false, twoUndercovers: true, maxPlayers: MAX_PLAYERS };
 
 const cleanPair = (p) => {
   if (!p || typeof p !== 'object') return null;
@@ -171,8 +171,18 @@ export function createRoom({ code, roomName, name, playerId, avatar }) {
     stats: { [playerId]: newStats() }, // playerId -> numbers behind the end-of-night awards
     gamesPlayed: 0,
     settings: { ...DEFAULT_SETTINGS, packs: [...DEFAULT_SETTINGS.packs] },
-    setupDone: false,    // the Room Master's first-time setup (players, words, sound)
+    setupDone: false,    // the Room Master's first-time setup (players, words, radio)
+    radio: { station: 'lofi', since: Date.now() }, // the room's music, played on every phone
   };
+}
+
+/* Room radio: the Room Master tunes it any time; every phone plays the same station in step. */
+export const STATIONS = ['off', 'lofi', 'chip', 'jazz', 'bounce'];
+export function setRadio(room, id, station) {
+  requireHost(room, id);
+  if (!STATIONS.includes(station)) fail('Pick one of the stations.');
+  if (room.radio && room.radio.station === station) return;
+  room.radio = { station, since: Date.now() };
 }
 
 /* The Room Master finished the setup steps after creating the room. */
@@ -488,7 +498,7 @@ export function completeTurn(room, id, clue) {
 }
 
 /* ---------- reactions on clues ---------- */
-export const REACTIONS = ['😂', '🤔', '🤨', '🔥'];
+export const REACTIONS = ['😂', '🤔', '🤨', '🔥', '💨'];
 export function reactToClue(room, id, index, emoji) {
   requireScreen(room, 'describe', 'discuss', 'vote', 'tie');
   player(room, id);
@@ -748,7 +758,9 @@ export function viewFor(room, pid) {
       packs: PACK_INFO,
       gamesPlayed: room.gamesPlayed || 0,
       setupDone: room.setupDone !== false,
+      radio: room.radio,
     },
+    serverNow: Date.now(),
     screen,
     scores: room.scores,
     awards: room.gamesPlayed ? nightAwards(room) : [],
@@ -764,6 +776,7 @@ export function upgradeRoom(room) {
   room.players.forEach((p) => { if (!room.stats[p.id]) room.stats[p.id] = newStats(); });
   room.gamesPlayed = room.gamesPlayed || 0;
   if (room.setupDone === undefined) room.setupDone = true;
+  if (!room.radio) room.radio = { station: 'lofi', since: Date.now() };
   room.usedPairs = (room.usedPairs || []).filter((x) => typeof x === 'string');
   if (room.lastPair && typeof room.lastPair !== 'string') room.lastPair = null;
   if (room.game) {

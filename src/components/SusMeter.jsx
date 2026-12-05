@@ -1,6 +1,5 @@
 import Avatar from './Avatar.jsx';
 import { send } from '../socket.js';
-import { play } from '../sound.js';
 
 /* Live "who's sus?" board for the discussion: tap the player you suspect; everyone sees the totals
    (never who picked whom). Tap them again to take it back. */
@@ -9,7 +8,7 @@ export default function SusMeter({ ctx, interactive = true }) {
   const counts = g.susCounts || {};
   const most = Math.max(0, ...Object.values(counts));
   const voters = Math.max(1, players.length - 1);
-  const pick = async (id) => { play('tick'); await send('sus:set', { targetId: id }); };
+  const pick = async (id) => { await send('sus:set', { targetId: id }); };
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
   return (

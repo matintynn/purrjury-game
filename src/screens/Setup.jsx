@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { send } from '../socket.js';
-import { PlayersStep, WordsStep, SoundStep } from '../components/RoomSettings.jsx';
+import { PlayersStep, WordsStep, RadioPanel } from '../components/RoomSettings.jsx';
 
-/* The Room Master's quick setup right after creating a room: players → words → sound.
+/* The Room Master's quick setup right after creating a room: players → words → radio.
+   Only the Room Master sees this; everyone else just joins and picks a character.
    Every change is saved as it's made; "Done" just moves on. Reopened later from the lobby. */
 const STEPS = [
-  { id: 'players', emoji: '👥', label: 'Players', title: 'Who can join?', sub: 'Set the room size and how sneaky big games get.' },
-  { id: 'words', emoji: '📚', label: 'Words', title: 'Pick your words', sub: 'Choose the packs to play, or add your own pairs.' },
-  { id: 'sound', emoji: '🔊', label: 'Sound', title: 'Sound check', sub: 'Turn sound effects on or off and set the volume.' },
+  { id: 'players', label: 'Players', title: 'Who can join?', sub: 'Set the room size and how sneaky big games get.' },
+  { id: 'words', label: 'Words', title: 'Pick your words', sub: 'Choose the packs to play, or add your own pairs.' },
+  { id: 'radio', label: 'Radio', title: 'Tune the room radio', sub: 'Pick the music everyone hears while they play.' },
 ];
 
 export default function Setup({ ctx, first, onDone }) {
@@ -36,14 +37,15 @@ export default function Setup({ ctx, first, onDone }) {
         <div className="muted" style={{ fontSize: 14, lineHeight: 1.4 }}>{s.sub}</div>
       </div>
 
-      <ol className="setup-steps" aria-label={'Step ' + (step + 1) + ' of ' + STEPS.length}>
+      <ol className="wizard" aria-label={'Step ' + (step + 1) + ' of ' + STEPS.length}>
         {STEPS.map((x, i) => (
-          <li key={x.id}>
-            <button type="button" className={'setup-step' + (i === step ? ' now' : i < step ? ' done' : '')}
-              aria-current={i === step ? 'step' : undefined} onClick={() => go(i)} disabled={first && i > step}>
-              <span className="setup-step-dot" aria-hidden="true">{i < step ? '✓' : x.emoji}</span>
-              <span>{i + 1}. {x.label}</span>
+          <li key={x.id} className={'wizard-step' + (i === step ? ' now' : i < step ? ' done' : '')}>
+            {i > 0 && <span className="wizard-line" aria-hidden="true"><i style={{ width: i <= step ? '100%' : '0%' }} /></span>}
+            <button type="button" className="wizard-dot" onClick={() => go(i)} disabled={first && i > step}
+              aria-current={i === step ? 'step' : undefined} aria-label={'Step ' + (i + 1) + ': ' + x.label + (i < step ? ', done' : '')}>
+              {i < step ? '✓' : i + 1}
             </button>
+            <span className="wizard-label" aria-hidden="true">{x.label}</span>
           </li>
         ))}
       </ol>
@@ -51,14 +53,14 @@ export default function Setup({ ctx, first, onDone }) {
       <div className="card setup-card" key={s.id}>
         {s.id === 'players' && <PlayersStep ctx={ctx} setErr={setErr} />}
         {s.id === 'words' && <WordsStep ctx={ctx} err={err} setErr={setErr} />}
-        {s.id === 'sound' && <SoundStep />}
+        {s.id === 'radio' && <RadioPanel ctx={ctx} canTune />}
       </div>
 
       {err && s.id !== 'words' && <div role="alert" className="error">{err}</div>}
 
       <div className="setup-nav">
         {step > 0
-          ? <button type="button" className="btn-secondary" onClick={() => go(step - 1)}>← Back</button>
+          ? <button type="button" className="btn btn-back" onClick={() => go(step - 1)}>← Back</button>
           : null}
         {last
           ? <button type="button" className="btn" style={{ background: accent }} onClick={finish}>{!first ? 'Save & back to lobby' : ctx.me.avatarDone ? 'Done! Open the lobby' : 'Done! Pick my character'}</button>

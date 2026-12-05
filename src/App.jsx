@@ -21,6 +21,7 @@ import Setup from './screens/Setup.jsx';
 import VoteReveal from './components/VoteReveal.jsx';
 import SettingsMenu from './components/SettingsMenu.jsx';
 import { play } from './sound.js';
+import useGameSounds from './useGameSounds.js';
 
 const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
 
@@ -43,6 +44,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const scrRef = useRef(null);
+  useGameSounds(view);
   const [setupOpen, setSetupOpen] = useState(false); // Room Master reopened the setup from the lobby
 
   useEffect(() => {
@@ -127,7 +129,7 @@ export default function App() {
       setReveal({ ...view.game.verdict, key: Date.now() });
     }
     if (before === 'lastchance' && now === 'results' && view.game.results && view.game.results.guess) {
-      play(view.game.results.guess.correct ? 'ding' : 'buzz');
+      play(view.game.results.guess.correct ? 'ding' : 'scratch');
     }
   }, [view && view.screen]); // eslint-disable-line react-hooks/exhaustive-deps
 

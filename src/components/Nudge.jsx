@@ -39,7 +39,7 @@ export function NudgeAlert({ nameOf }) {
     const onNudge = ({ from, screen } = {}) => {
       setAlert({ from, screen, key: Date.now() });
       try { navigator.vibrate?.([250, 120, 250, 120, 250]); } catch { /* not supported */ }
-      play('boop');
+      play('honk');
       clearTimeout(hide);
       hide = setTimeout(() => setAlert(null), 5000);
     };

@@ -24,7 +24,7 @@ export default function VoteReveal({ ctx, verdict, onDone }) {
     const t1 = 300 + ballots.length * STEP_MS;
     at(t1, () => { setPhase('drum'); play('drumroll'); });
     at(t1 + DRUM_MS, () => { setPhase('pick'); play('cymbal'); });
-    at(t1 + DRUM_MS + PICK_MS, () => { setPhase('verdict'); play(verdict.caught ? 'fanfare' : 'sad'); });
+    at(t1 + DRUM_MS + PICK_MS, () => { setPhase('verdict'); if (verdict.caught) { play('fanfare'); setTimeout(() => play('airhorn'), 450); } else { play('sad'); setTimeout(() => play('fart'), 1300); } });
     at(t1 + DRUM_MS + PICK_MS + VERDICT_MS, () => done.current());
     return () => timers.forEach(clearTimeout);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

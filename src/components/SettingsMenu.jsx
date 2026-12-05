@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SoundStep, SettingsSummary } from './RoomSettings.jsx';
+import { RadioPanel, SfxRow, SettingsSummary } from './RoomSettings.jsx';
 
 /* The ⚙️ button in the top bar: a popup with this phone's sound settings and, inside a room,
    the room's game settings (the Room Master can edit them from the lobby). */
@@ -33,15 +33,15 @@ export default function SettingsMenu({ ctx, onEditRoom }) {
               <h2 id="pj-settings-title" style={{ fontSize: 24 }}>⚙️ Settings</h2>
               <button type="button" className="btn-secondary" onClick={close}>Close</button>
             </div>
-            <div className="settings-label">Sound on this phone</div>
-            <SoundStep hint={false} />
-            {inRoom && (
+            {inRoom ? (
               <>
+                <div className="settings-label">Room radio</div>
+                <RadioPanel ctx={ctx} canTune={ctx.isHost} />
                 <div className="settings-label" style={{ marginTop: 4 }}>This room</div>
                 <SettingsSummary ctx={ctx} onEdit={canEdit ? () => { setOpen(false); onEditRoom(); } : null} />
                 {ctx.isHost && !canEdit && <div className="caption center">Room settings can be changed in the lobby, between games.</div>}
               </>
-            )}
+            ) : <SfxRow />}
           </div>
         </div>
       )}

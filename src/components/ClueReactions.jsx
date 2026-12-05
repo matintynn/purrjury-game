@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { send } from '../socket.js';
-import { play } from '../sound.js';
 
-export const REACTIONS = ['😂', '🤔', '🤨', '🔥'];
+export const REACTIONS = ['😂', '🤔', '🤨', '🔥', '💨'];
 
-/* A player's clues as bubbles. Tap someone else's clue to react: 😂 🤔 🤨 🔥 (tap again to take it back). */
+/* A player's clues as bubbles. Tap someone else's clue to react: 😂 🤔 🤨 🔥 💨 (tap again to take it back). */
 export default function ClueReactions({ ctx, playerId, dark = false }) {
   const { g, me } = ctx;
   const clues = ctx.clueEntriesOf(playerId);
@@ -20,7 +19,6 @@ export default function ClueReactions({ ctx, playerId, dark = false }) {
   const mine = playerId === me.id;
 
   const react = async (index, emoji) => {
-    play('pop');
     setOpen(null);
     await send('clue:react', { index, emoji });
   };
