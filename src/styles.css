@@ -475,6 +475,11 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
   .float-chat-panel { width: 360px; right: 24px; left: auto; transform: none; top: 24px; bottom: 24px; height: auto; }
   body:has(.float-chat-panel) .page { margin-left: max(24px, calc((100vw - 760px - var(--chat-w, 360px) - 24px) / 2)); margin-right: auto; }
   .float-chat-spacer.open { height: 24px; }
+  /* the wider lobby shrinks to fit beside the chat */
+  body:has(.float-chat-panel) .page:has(.lobby-grid) {
+    max-width: min(1080px, calc(100vw - var(--chat-w, 360px) - 72px));
+    margin-left: max(24px, calc((100vw - 1080px - var(--chat-w, 360px) - 24px) / 2));
+  }
 }
 
 /* Top bar: Settings button and its popup */

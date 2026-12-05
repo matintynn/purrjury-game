@@ -8,9 +8,9 @@ const TYPING_SEND_MS = 1500;  // send at most one typing ping this often
 /* Who is typing right now ("Bo is typing…"). Lives in the floating chat so it keeps
    working while the chat is closed. */
 export function useTyping(ctx) {
-  const { g, me, nameOf } = ctx;
+  const { me, nameOf } = ctx;
   const [typing, setTyping] = useState({}); // playerId -> time last seen typing
-  const messages = g.chat || [];
+  const messages = ctx.chat || [];
   useEffect(() => {
     const onTyping = ({ playerId } = {}) => {
       if (!playerId || playerId === me.id) return;
@@ -47,13 +47,13 @@ export function useTyping(ctx) {
 
 /* Discussion chat, so players who aren't in the room can join the debate. */
 export default function Chat({ ctx, typingText = '', prominent = false, fill = false, onClose, emptyText = 'No messages yet. Who sounded off?' }) {
-  const { g, me, nameOf, avatarOf, labelOf } = ctx;
+  const { me, nameOf, avatarOf, labelOf } = ctx;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [err, setErr] = useState('');
   const listRef = useRef(null);
   const lastPing = useRef(0);
-  const messages = g.chat || [];
+  const messages = ctx.chat || [];
 
   useEffect(() => {
     const el = listRef.current;

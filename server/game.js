@@ -173,6 +173,7 @@ export function createRoom({ code, roomName, name, playerId, avatar }) {
     settings: { ...DEFAULT_SETTINGS, packs: [...DEFAULT_SETTINGS.packs] },
     setupDone: false,    // the Room Master's first-time setup (players, words, radio)
     radio: { station: 'lofi', since: Date.now() }, // the room's music, played on every phone
+    chat: [],            // lobby chat, between games
   };
 }
 
@@ -537,7 +538,7 @@ export function setSus(room, id, targetId) {
 export const CHAT_MAX = 140;
 const CHAT_KEEP = 200;
 const lastChat = new Map(); // playerId -> time of last message (simple flood guard)
-export const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
+export const CHAT_SCREENS = ['lobby', 'reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
 export const NUDGE_COOLDOWN_MS = 8000;
 const lastNudge = new Map(); // sender id -> time of their last nudge
 
@@ -547,12 +548,15 @@ export function sendChat(room, id, message) {
   const g = room.game;
   const text = cleanText(message, CHAT_MAX);
   if (!text) fail('Type a message first.');
-  if (room.screen !== 'results' && saysOwnWord(g, id, text)) fail("Careful, that message contains your word!");
+  if (g && room.screen !== 'results' && saysOwnWord(g, id, text)) fail("Careful, that message contains your word!");
   if (room.screen === 'lastchance' && norm(text).includes(norm(g.majority))) fail("Shh! Don't give the word away now.");
   const now = Date.now();
   if (now - (lastChat.get(id) || 0) < 600) fail('Slow down a little.');
   lastChat.set(id, now);
-  g.chat = [...g.chat, { id: now.toString(36) + Math.random().toString(36).slice(2, 6), playerId: id, text }].slice(-CHAT_KEEP);
+  const msg = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), playerId: id, text };
+  // the lobby has its own chat (between games); each game has a fresh one
+  if (room.screen === 'lobby') room.chat = [...(room.chat || []), msg].slice(-CHAT_KEEP);
+  else g.chat = [...g.chat, msg].slice(-CHAT_KEEP);
 }
 
 /* Poke the player everyone is waiting on: whoever is looking at their word, or whose turn it is.
@@ -763,6 +767,7 @@ export function viewFor(room, pid) {
       gamesPlayed: room.gamesPlayed || 0,
       setupDone: room.setupDone !== false,
       radio: room.radio,
+      chat: room.chat || [],
     },
     serverNow: Date.now(),
     screen,
@@ -779,6 +784,7 @@ export function upgradeRoom(room) {
   room.stats = room.stats || {};
   room.players.forEach((p) => { if (!room.stats[p.id]) room.stats[p.id] = newStats(); });
   room.gamesPlayed = room.gamesPlayed || 0;
+  room.chat = room.chat || [];
   if (room.setupDone === undefined) room.setupDone = true;
   if (!room.radio) room.radio = { station: 'lofi', since: Date.now() };
   room.usedPairs = (room.usedPairs || []).filter((x) => typeof x === 'string');

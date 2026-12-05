@@ -426,7 +426,13 @@ try {
   console.log('Room Master gone mid-game');
   {
     const ps = await readyRoom(['M1', 'M2', 'M3']);
+    assert.ok((await ps[1].send('chat:send', { text: 'hi all' })).ok);
+    await ps[2].until((s) => s.room.chat.some((m) => m.text === 'hi all'));
+    ok('lobby chat: messages reach everyone before the game');
     assert.ok((await ps[0].send('game:start')).ok);
+    await ps[0].until((s) => s.screen === 'reveal');
+    assert.equal(ps[0].state.game.chat.length, 0);
+    ok('the game starts with its own empty chat');
     await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
     const [host, stayer, other] = ps;
     host.s.disconnect();

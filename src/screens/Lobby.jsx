@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
-import { SettingsSummary } from '../components/RoomSettings.jsx';
 import NightRecap from '../components/NightRecap.jsx';
 
 const MIN_PLAYERS = 3;
@@ -105,8 +104,7 @@ export default function Lobby({ ctx, onLeave }) {
         })}
       </div>
 
-      {/* The Room Master changes settings from the Settings button at the top; players see what's set. */}
-      {!isHost && <SettingsSummary ctx={ctx} />}
+      {/* Settings live behind the Settings button at the top, for everyone. */}
       {view.room.gamesPlayed > 0 && <NightRecap ctx={ctx} />}
 
       {error && <div role="alert" className="error lobby-error">{error}</div>}

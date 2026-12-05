@@ -23,7 +23,7 @@ import SettingsMenu from './components/SettingsMenu.jsx';
 import { play } from './sound.js';
 import useGameSounds from './useGameSounds.js';
 
-const CHAT_SCREENS = ['reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
+const CHAT_SCREENS = ['lobby', 'reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
 
 export const ACCENT = '#ff6b5b';
 
@@ -89,6 +89,8 @@ export default function App() {
     const find = (id) => players.find((p) => p.id === id);
     return {
       view, players, me, g: view.game, accent: ACCENT, busy, act, error, setError,
+      // the chat shown right now: the lobby's between games, the game's own during a game
+      chat: (view.game ? view.game.chat : view.room.chat) || [],
       isHost: !!(me && me.host),
       nameOf: (id) => (find(id) ? find(id).name : '?'),
       // Name for list rows next to an avatar: your own row says "Me" so you can spot yourself.
@@ -199,7 +201,7 @@ export default function App() {
             </div>
           )}
           {body}
-          {ctx && ctx.g && CHAT_SCREENS.includes(view.screen) && <FloatingChat key={view.room.code} ctx={ctx} screen={view.screen} yourMove={needsMe || (view.screen === 'reveal' && ctx.g.viewing === ctx.me.id)} />}
+          {ctx && ctx.me && CHAT_SCREENS.includes(view.screen) && (ctx.g || (!inSetup && ctx.me.avatarDone)) && <FloatingChat key={view.room.code + (ctx.g ? ':game' : ':lobby')} ctx={ctx} screen={view.screen} yourMove={needsMe || (view.screen === 'reveal' && ctx.g.viewing === ctx.me.id)} />}
         </div>
       </main>
       {ctx && <NudgeAlert nameOf={ctx.nameOf} />}

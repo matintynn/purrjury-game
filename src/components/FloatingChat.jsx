@@ -4,6 +4,7 @@ import Chat, { useTyping } from './Chat.jsx';
 import { play } from '../sound.js';
 
 const EMPTY_TEXT = {
+  lobby: 'No messages yet. Say hi while everyone joins!',
   reveal: 'No messages yet. Waiting on someone? Give them a nudge.',
   describe: "No messages yet. Don't give your word away!",
   discuss: 'No messages yet. Who sounded off?',
@@ -90,7 +91,7 @@ export default function FloatingChat({ ctx, screen, yourMove = false }) {
   const panelRef = useRef(null);
   const { box, dragging, start, reset } = useResizableBox(panelRef);
   const typingText = useTyping(ctx);
-  const count = (ctx.g.chat || []).filter((m) => m.kind !== 'nudge' && m.playerId !== ctx.me.id).length;
+  const count = (ctx.chat || []).filter((m) => m.kind !== 'nudge' && m.playerId !== ctx.me.id).length;
   const seen = useRef(count);
   if (open || count < seen.current) seen.current = count; // new game resets the chat
   const unread = Math.max(0, count - seen.current);
