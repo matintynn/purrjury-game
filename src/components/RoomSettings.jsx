@@ -30,11 +30,11 @@ export function PlayersStep({ ctx, setErr }) {
         </div>
         <div className="caption center">{MIN_ROOM} to {MAX_ROOM} players. Once the room is full, nobody else can join. {inRoom > 1 ? inRoom + ' in the room now.' : ''}</div>
       </div>
-      <label className={'switch switch-row' + (canTwo ? '' : ' is-off')}>
-        <input type="checkbox" checked={settings.twoUndercovers && canTwo} disabled={!canTwo} onChange={(e) => update({ twoUndercovers: e.target.checked })} />
-        <span>
+      <label className={'check-row' + (canTwo ? '' : ' is-off')}>
+        <input type="checkbox" className="check" checked={settings.twoUndercovers && canTwo} disabled={!canTwo} onChange={(e) => update({ twoUndercovers: e.target.checked })} />
+        <span className="check-text">
           <b>Allow two Undercovers</b>
-          <span className="caption" style={{ display: 'block' }}>
+          <span className="caption">
             {canTwo
               ? 'When ' + TWO_FROM + ' or more players join, two of them get the odd word. They don\'t know about each other.'
               : 'Needs room for at least ' + TWO_FROM + ' players.'}
@@ -155,11 +155,11 @@ export function WordsStep({ ctx, err, setErr }) {
         })}
       </div>
 
-      <label className="own-toggle">
-        <input type="checkbox" checked={useOwn} onChange={(e) => { setUseOwn(e.target.checked); update({ useCustom: e.target.checked }); }} />
-        <span>
+      <label className="check-row">
+        <input type="checkbox" className="check" checked={useOwn} onChange={(e) => { setUseOwn(e.target.checked); update({ useCustom: e.target.checked }); }} />
+        <span className="check-text">
           <b>My own pairs{settings.customPairs.length ? ' (' + settings.customPairs.length + ')' : ''}</b>
-          <span className="caption" style={{ display: 'block' }}>Inside jokes welcome! Only you see these words.</span>
+          <span className="caption">Inside jokes welcome! Only you see these words.</span>
         </span>
       </label>
       {useOwn && (

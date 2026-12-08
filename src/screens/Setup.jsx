@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { send } from '../socket.js';
-import { PlayersStep, GameStep, WordsStep, RadioPanel } from '../components/RoomSettings.jsx';
+import { PlayersStep, GameStep, WordsStep } from '../components/RoomSettings.jsx';
 
-/* The Room Master's quick setup right after creating a room: players → game → words → radio.
+/* The Room Master's quick setup right after creating a room: players → game → words.
+   (The radio is tuned any time from the Settings button.)
    Only the Room Master sees this; everyone else just joins and picks a character.
    Every change is saved as it's made; "Done" just moves on. Reopened later from the lobby. */
 const STEPS = [
   { id: 'players', label: 'Players', title: 'Who can join?' },
   { id: 'game', label: 'Game', title: 'Pick your game' },
   { id: 'words', label: 'Words', title: 'Pick your words' },
-  { id: 'radio', label: 'Radio', title: 'Tune the room radio' },
 ];
 
 export default function Setup({ ctx, first, onDone }) {
@@ -54,7 +54,6 @@ export default function Setup({ ctx, first, onDone }) {
         {s.id === 'players' && <PlayersStep ctx={ctx} setErr={setErr} />}
         {s.id === 'game' && <GameStep ctx={ctx} setErr={setErr} />}
         {s.id === 'words' && <WordsStep ctx={ctx} err={err} setErr={setErr} />}
-        {s.id === 'radio' && <RadioPanel ctx={ctx} canTune />}
       </div>
 
       {err && s.id !== 'words' && <div role="alert" className="error">{err}</div>}

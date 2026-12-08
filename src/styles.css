@@ -582,14 +582,32 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .pair-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
 .pair-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--chip-idle); border-radius: 12px; padding: 6px 6px 6px 12px; font-size: 14px; }
 .pair-btn { flex: none; min-width: 96px; min-height: 44px; }
-.own-toggle { display: flex; align-items: center; gap: 12px; cursor: pointer; background: var(--chip-idle); border-radius: 16px; padding: 12px 14px; font-size: 16px; color: var(--cream); }
-.own-toggle input { width: 30px; height: 30px; flex: none; margin: 0; accent-color: var(--teal); cursor: pointer; }
 .own-pairs { animation: fadeIn .2s ease-out; }
-.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--cream); text-transform: none; letter-spacing: 0; }
-.switch input { width: 22px; height: 22px; accent-color: var(--teal); flex: none; margin: 0; }
-.switch-row { align-items: flex-start; background: var(--chip-idle); border-radius: 14px; padding: 10px 12px; }
+/* One checkbox style for every setting: a 26px candy box lined up with the first line of its label */
+.check-row {
+  display: flex; align-items: flex-start; gap: 12px; cursor: pointer; background: var(--chip-idle);
+  border-radius: 16px; padding: 12px 14px; color: var(--cream);
+}
+.check-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.check-text b { font-size: 16px; line-height: 26px; }
+.check-text .caption { line-height: 1.4; }
+input.check {
+  appearance: none; -webkit-appearance: none; flex: none; width: 26px; height: 26px; min-height: 0; min-width: 0; padding: 0; margin: 0; cursor: pointer;
+  box-sizing: border-box; font-size: 0; box-shadow: none;
+  border-radius: 8px; background: var(--card); border: 3px solid rgba(255, 255, 255, .35);
+  display: grid; place-items: center; transition: background .15s ease, border-color .15s ease;
+}
+input.check::after {
+  content: ''; width: 7px; height: 12px; margin-top: -3px; border: solid var(--ink); border-width: 0 3px 3px 0;
+  transform: rotate(45deg) scale(0); transition: transform .15s cubic-bezier(.34, 1.56, .64, 1);
+}
+input.check:checked { background: var(--teal); border-color: var(--teal); }
+input.check:checked::after { transform: rotate(45deg) scale(1); }
+input.check:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+input.check:disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .check, input.check::after { transition: none; } }
 
-.switch-row.is-off { cursor: not-allowed; }
+.check-row.is-off { cursor: not-allowed; }
 
 /* Room Master setup: players → words → radio */
 .wizard { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
@@ -941,7 +959,6 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 .segmented-btn span { font-size: 11px; color: var(--muted); font-weight: 700; }
 .segmented-btn.on { background: var(--yellow); color: var(--ink); box-shadow: 0 3px 0 #0e0b1c; }
 .segmented-btn.on span { color: rgba(14, 11, 28, .7); }
-.is-off { opacity: .55; }
 
 /* gallery cards are narrow: reactions in one tight row */
 .gallery .reaction-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
