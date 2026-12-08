@@ -27,6 +27,7 @@ const sockets = new Map();   // playerId -> socket
 const idleTimers = new Map(); // room code -> cleanup timeout (set when nobody in the room is connected)
 
 const guessTimers = new Map(); // room code -> timeout that ends the last-chance guess
+const roundTimers = new Map(); // room code -> timeout that ends a draw / question round
 
 const newId = () => randomBytes(6).toString('hex');
 
@@ -70,12 +71,30 @@ function scheduleGuess(room) {
   guessTimers.set(room.code, { deadline, timer });
 }
 
+/* Draw and question rounds run on a clock; when it runs out, everything handed in is shown. */
+function scheduleRound(room) {
+  const old = roundTimers.get(room.code);
+  const g = room.game;
+  const deadline = g && (room.screen === 'draw' || room.screen === 'question') && g.phase === 'answer' ? g.deadline : null;
+  if (old && old.deadline === deadline) return;
+  if (old) clearTimeout(old.timer);
+  roundTimers.delete(room.code);
+  if (!deadline) return;
+  const timer = setTimeout(() => {
+    roundTimers.delete(room.code);
+    const r = rooms.get(room.code);
+    if (r && G.expireRound(r)) broadcast(r);
+  }, Math.max(0, deadline - Date.now()) + 50);
+  roundTimers.set(room.code, { deadline, timer });
+}
+
 function broadcast(room) {
   for (const p of room.players) {
     const s = sockets.get(p.id);
     if (s) s.emit('state', G.viewFor(room, p.id));
   }
   scheduleGuess(room);
+  scheduleRound(room);
   persist(room);
 }
 
@@ -104,6 +123,8 @@ function closeRoom(code) {
   idleTimers.delete(code);
   clearTimeout(guessTimers.get(code)?.timer);
   guessTimers.delete(code);
+  clearTimeout(roundTimers.get(code)?.timer);
+  roundTimers.delete(code);
   clearTimeout(pendingSaves.get(code));
   pendingSaves.delete(code);
   if (store) store.remove(code).catch(() => {});
@@ -204,7 +225,17 @@ io.on('connection', (socket) => {
   act('turn:done', (room, pid, { clue }) => G.completeTurn(room, pid, clue));
   act('chat:send', (room, pid, { text }) => G.sendChat(room, pid, text));
   act('clue:react', (room, pid, { index, emoji }) => G.reactToClue(room, pid, index, emoji));
-  act('sus:set', (room, pid, { targetId }) => G.setSus(room, pid, targetId ?? null));
+  act('draw:submit', (room, pid, { drawing }) => G.submitDrawing(room, pid, drawing));
+  act('answer:submit', (room, pid, { text }) => G.submitAnswer(room, pid, text));
+  act('round:next', (room, pid) => G.nextRound(room, pid));
+
+  // Drawings are sent on request (not in every state update): only ones already revealed.
+  socket.on('drawings:get', (payload, ack) => {
+    if (typeof ack !== 'function') return;
+    const sess = sessions.get(token);
+    const room = sess && rooms.get(sess.code);
+    ack({ drawings: room ? G.revealedDrawings(room, payload && payload.ids) : {} });
+  });
   act('guess:submit', (room, pid, { text }) => G.submitGuess(room, pid, text));
   act('settings:update', (room, pid, { patch }) => G.updateSettings(room, pid, patch));
   act('radio:set', (room, pid, { station }) => G.setRadio(room, pid, station));
@@ -290,6 +321,7 @@ async function restore() {
       }
       checkIdle(room);
       scheduleGuess(room);
+      scheduleRound(room);
     }
     console.log(`Restored ${rooms.size} room(s) from ${store.kind} storage`);
   } catch (e) {

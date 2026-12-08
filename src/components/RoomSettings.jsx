@@ -45,7 +45,69 @@ export function PlayersStep({ ctx, setErr }) {
   );
 }
 
-/* Step 2: word packs and, if the Room Master wants, their own pairs. */
+/* Game styles: which rounds a game has (keep in step with GAME_STYLES in server/game.js). */
+export const GAME_STYLES = [
+  { id: 'classic', name: 'Classic', rounds: ['describe', 'describe'], desc: 'Two rounds of short clues, one player at a time.' },
+  { id: 'doodle', name: 'Doodle', rounds: ['draw', 'draw'], desc: 'Everyone draws their word, twice. No letters allowed!' },
+  { id: 'mix', name: 'Mix', rounds: ['describe', 'draw'], desc: 'A clue first, then a drawing.' },
+  { id: 'qa', name: 'Q&A', rounds: ['describe', 'question'], desc: 'A clue, then a question. The Undercover gets a sneaky twin question.' },
+  { id: 'triple', name: 'Triple threat', rounds: ['describe', 'draw', 'question'], desc: 'Describe, draw, then answer. The full party.' },
+];
+const ROUND_ICON = { describe: '💬', draw: '🎨', question: '❓' };
+const ROUND_NAME = { describe: 'Describe', draw: 'Draw', question: 'Question' };
+export const styleOf = (rounds) => GAME_STYLES.find((s) => s.rounds.join() === (rounds || []).join()) || null;
+export const roundsText = (rounds) => (rounds || []).map((r) => ROUND_ICON[r] + ' ' + ROUND_NAME[r]).join(' → ');
+export const CLUE_LENGTHS = [
+  { value: 1, label: '1 word', desc: 'Hard mode' },
+  { value: 2, label: 'Up to 2 words', desc: 'Tricky' },
+  { value: 0, label: 'Short phrase', desc: 'Relaxed' },
+];
+
+/* Step 2: the kind of game (rounds) and how long describe clues can be. */
+export function GameStep({ ctx, setErr }) {
+  const { settings } = ctx.view.room;
+  const update = async (patch) => setErr((await updateSettings(patch)).error || '');
+  const current = styleOf(settings.rounds);
+  const hasDescribe = (settings.rounds || []).includes('describe');
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="stack" style={{ gap: 8 }}>
+        <div className="settings-label">Game style</div>
+        <div className="style-grid" role="radiogroup" aria-label="Game style">
+          {GAME_STYLES.map((st) => {
+            const on = current && current.id === st.id;
+            return (
+              <button key={st.id} type="button" role="radio" aria-checked={!!on} className={'pack-card style-card' + (on ? ' on' : '')}
+                onClick={() => update({ rounds: st.rounds })}>
+                {on && <span className="pack-check" aria-hidden="true">✓</span>}
+                <span className="style-icons" aria-hidden="true">{st.rounds.map((r, i) => <span key={i}>{ROUND_ICON[r]}</span>)}</span>
+                <span className="pack-name">{st.name}</span>
+                <span className="pack-desc">{st.desc}</span>
+                <span className="pack-count">{roundsText(st.rounds)}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className={'stack' + (hasDescribe ? '' : ' is-off')} style={{ gap: 8 }}>
+        <div className="settings-label">Clue length {hasDescribe ? '' : '(for describe rounds)'}</div>
+        <div className="segmented" role="radiogroup" aria-label="How long a clue can be">
+          {CLUE_LENGTHS.map((c) => {
+            const on = (settings.clueWords || 0) === c.value;
+            return (
+              <button key={c.value} type="button" role="radio" aria-checked={on} className={'segmented-btn' + (on ? ' on' : '')}
+                onClick={() => update({ clueWords: c.value })}>
+                <b>{c.label}</b><span>{c.desc}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* Step 3: word packs and, if the Room Master wants, their own pairs. */
 export function WordsStep({ ctx, err, setErr }) {
   const { settings, packs, poolSize } = ctx.view.room;
   const [majority, setMajority] = useState('');
@@ -228,6 +290,8 @@ export function SettingsSummary({ ctx, onEdit, editLabel = 'Settings' }) {
       <div style={{ fontWeight: 800, fontSize: 17 }}>Game settings</div>
       <div className="pack-summary">
         <span className="chip">👥 Up to {max} players</span>
+        <span className="chip">🎮 {(styleOf(settings.rounds) || { name: 'Custom' }).name}: {roundsText(settings.rounds)}</span>
+        {(settings.rounds || []).includes('describe') && settings.clueWords > 0 && <span className="chip">✏️ {settings.clueWords === 1 ? '1-word clues' : 'Clues up to 2 words'}</span>}
         {settings.twoUndercovers && max >= TWO_FROM && <span className="chip">🕵️ Two Undercovers at {TWO_FROM}+</span>}
         {on.map((p) => <span key={p.id} className="chip">{p.name}</span>)}
         {settings.useCustom && custom > 0 && <span className="chip">✏️ {custom} custom pair{custom === 1 ? '' : 's'}</span>}

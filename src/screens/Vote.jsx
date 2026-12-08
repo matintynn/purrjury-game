@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import { ClueLine } from '../components/Clues.jsx';
-import SusMeter from '../components/SusMeter.jsx';
+
+/* 🕵️ sus! tags on a player's clues, drawings and answers, added up. */
+export const susOf = (g, id) => g.clues.reduce((n, c, i) => n + (c.playerId === id ? ((g.reactions[i] || {})['🕵️'] || []).length : 0), 0);
 
 /* Secret ballot: the pick stays on this phone until it is locked in. */
 export default function Vote({ ctx }) {
-  const { g, me, players, accent, act, error, busy, nameOf, avatarOf, cluesOf } = ctx;
+  const { g, me, players, accent, act, error, busy, nameOf, avatarOf, cluesOf, labelOf } = ctx;
   const [ballot, setBallot] = useState(null);
   const total = players.length;
   const votesIn = g.votedIds.length;
@@ -26,6 +28,27 @@ export default function Vote({ ctx }) {
           : 'Pick one player you think is undercover. Nobody sees votes until all are in.'}
       </div>
 
+      {!hasVoted && (
+        <div className="vote-todo" role="status">
+          <span className="vote-todo-dot" aria-hidden="true" />
+          <span><b>You haven't voted yet.</b> Pick a player below, then lock it in.</span>
+        </div>
+      )}
+
+      {/* who has voted so far (never for whom) */}
+      <div className="voted-strip" aria-label={votesIn + ' of ' + total + ' voted'}>
+        {players.map((p) => {
+          const did = g.votedIds.includes(p.id);
+          return (
+            <div key={p.id} className={'voted-chip' + (did ? ' on' : '') + (p.id === me.id ? ' me' : '')}>
+              <span className="done-av"><Avatar config={p.avatar} size={30} label={p.name + "'s avatar"} />{did && <i aria-hidden="true">✓</i>}</span>
+              <span className="voted-name ellipsis">{labelOf(p.id)}</span>
+              <span className="voted-state">{did ? 'voted' : p.id === me.id ? 'your vote!' : 'thinking…'}</span>
+            </div>
+          );
+        })}
+      </div>
+
       {!hasVoted ? (
         <div className="stack" style={{ gap: 8 }}>
           <div style={{ fontSize: 17, fontWeight: 800 }}>Who is undercover?</div>
@@ -35,6 +58,7 @@ export default function Vote({ ctx }) {
               <Avatar config={avatarOf(id)} size={34} label={nameOf(id) + "'s avatar"} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 {nameOf(id)}
+                {susOf(g, id) > 0 && <span className="sus-tally" title="sus! tags on their clues">🕵️ {susOf(g, id)}</span>}
                 <ClueLine clues={cluesOf(id)} style={{ opacity: 0.75, marginTop: 2 }} />
               </span>
               <span style={{ fontSize: 15 }}>{ballot === id ? '✓' : ''}</span>
@@ -50,7 +74,6 @@ export default function Vote({ ctx }) {
       )}
       {error && <div role="alert" className="error">{error}</div>}
     </div>
-    {Object.keys(g.susCounts || {}).length > 0 && <SusMeter ctx={ctx} interactive={false} />}
     </div>
   );
 }

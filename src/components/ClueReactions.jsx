@@ -1,9 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { send } from '../socket.js';
+import Drawing from './Drawing.jsx';
 
-export const REACTIONS = ['😂', '🤔', '🤨', '🔥', '💨'];
+// 🕵️ is "sus!" (keep in step with REACTIONS in server/game.js)
+export const REACTIONS = ['🕵️', '😂', '🤔', '🔥', '💨'];
 
-/* A player's clues as bubbles. Tap someone else's clue to react: 😂 🤔 🤨 🔥 💨 (tap again to take it back). */
+/* What a clue looks like inside a bubble: a typed clue, a little drawing or a ❓ answer. */
+export function ClueContent({ c, size = 48 }) {
+  if (c.kind === 'draw') return <Drawing id={c.drawId} missed={c.missed} size={size} label="Drawing" />;
+  if (c.missed) return <span className="clue-missed">no answer</span>;
+  return <>{c.kind === 'answer' ? '❓ ' : ''}“{c.text}”</>;
+}
+
+/* A player's clues as bubbles. Tap someone else's clue to react: 🕵️ sus, 😂 🤔 🔥 💨 (tap again to take it back). */
 export default function ClueReactions({ ctx, playerId, dark = false }) {
   const { g, me } = ctx;
   const clues = ctx.clueEntriesOf(playerId);
@@ -30,10 +39,10 @@ export default function ClueReactions({ ctx, playerId, dark = false }) {
         const counts = REACTIONS.filter((e) => (r[e] || []).length);
         return (
           <div key={c.index} className="clue-bubble-wrap">
-            <button type="button" className="clue-bubble" disabled={mine}
+            <button type="button" className={'clue-bubble' + (c.kind === 'draw' ? ' is-drawing' : '')} disabled={mine}
               onClick={() => setOpen(open === c.index ? null : c.index)}
-              aria-label={'Clue “' + c.text + '”' + (mine ? '' : '. Tap to react')} aria-expanded={mine ? undefined : open === c.index}>
-              “{c.text}”
+              aria-label={(c.kind === 'draw' ? 'Drawing' : c.kind === 'answer' ? 'Answer “' + c.text + '”' : 'Clue “' + c.text + '”') + (mine ? '' : '. Tap to react')} aria-expanded={mine ? undefined : open === c.index}>
+              <ClueContent c={c} />
             </button>
             {counts.length > 0 && (
               <span className="clue-counts">

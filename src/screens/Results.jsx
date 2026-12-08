@@ -72,6 +72,13 @@ export default function Results({ ctx, onLeave }) {
       <div className="muted" style={{ textAlign: 'center', fontSize: 13 }}>
         Category: <b style={{ color: 'var(--cream)' }}>{r.category}</b>
       </div>
+      {r.questions && (
+        <div className="card stack" style={{ gap: 8 }}>
+          <div style={{ fontWeight: 800, fontSize: 15 }}>❓ The questions</div>
+          <div className="question-card small"><span className="question-label">everyone else</span>{r.questions.majority}</div>
+          <div className="question-card small undercover"><span className="question-label">{two ? 'the Undercovers' : 'the Undercover'}</span>{r.questions.undercover}</div>
+        </div>
+      )}
 
       <Leaderboard ctx={ctx} awarded={r.awarded} speeds={r.speeds} quickest={r.quickest} />
       <NightRecap ctx={ctx} />

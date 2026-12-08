@@ -4,9 +4,10 @@ import { useState } from 'react';
 
 /* Sounds for what happens in the room, worked out from each new state so every phone hears them:
    someone joins (meow), gets ready (boing), the game starts (slide whistle), a clue lands (blip),
-   a vote is locked (bonk), sus tags (vine boom) and clue reactions (💨 is a fart, of course).
+   a vote is locked (bonk), a drawing or answer is handed in (blip) and clue reactions
+   (🕵️ sus! is a vine boom, 💨 is a fart, of course).
    Also keeps this phone tuned to the room radio, and gives every button tap a little pop. */
-const REACTION_SOUNDS = { '😂': 'honk', '🤔': 'boing', '🤨': 'vineboom', '🔥': 'whoosh', '💨': 'fart' };
+const REACTION_SOUNDS = { '🕵️': 'vineboom', '😂': 'honk', '🤔': 'boing', '🤨': 'vineboom', '🔥': 'whoosh', '💨': 'fart' };
 
 const snapshot = (view) => {
   if (!view || !view.room) return null;
@@ -20,7 +21,7 @@ const snapshot = (view) => {
     ready: view.room.players.filter((p) => p.ready).length,
     clues: g && g.clues ? g.clues.length : 0,
     votes: g && g.votedIds ? g.votedIds.length : 0,
-    sus: g && g.susCounts ? Object.values(g.susCounts).reduce((a, b) => a + b, 0) : 0,
+    handedIn: g && g.submittedIds ? g.submittedIds.length : 0,
     reactions,
   };
 };
@@ -38,7 +39,7 @@ export default function useGameSounds(view) {
     if (now.screen === before.screen) {
       if (now.clues > before.clues) play('blip');
       if (now.votes > before.votes) play('bonk');
-      if (now.sus > before.sus) play('vineboom');
+      if (now.handedIn > before.handedIn) play('blip');
     }
     for (const [e, n] of Object.entries(now.reactions)) if (n > (before.reactions[e] || 0) && REACTION_SOUNDS[e]) { play(REACTION_SOUNDS[e]); break; }
   }, [view]);

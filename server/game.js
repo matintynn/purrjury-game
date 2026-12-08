@@ -2,6 +2,7 @@
    The server is authoritative: every action here runs on the server only.
    Rooms are plain JSON, so they can be saved and loaded again after a restart. */
 import { WORD_BANK, PACKS, DEFAULT_PACKS, packSize } from './wordBank.js';
+import { QUESTION_PAIRS } from './questions.js';
 
 /* Pack names and sizes for the settings screen (never the words themselves). */
 const PACK_INFO = PACKS.map((p) => ({ ...p, size: packSize(p.id) }));
@@ -18,6 +19,23 @@ export const GUESS_MS = Number(process.env.PURRJURY_GUESS_MS) || 20_000; // the 
 const REVEAL_GRACE = process.env.PURRJURY_REVEAL_GRACE_MS;
 export const revealGraceMs = (ballots) => (REVEAL_GRACE !== undefined && REVEAL_GRACE !== '' ? Number(REVEAL_GRACE) : 4500 + 550 * ballots);
 const ROOM_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+/* Round types. Describe: one at a time, a short typed clue. Draw: everyone draws their word at the
+   same time, then the drawings are shown together. Question: everyone answers a question about their
+   word at the same time (the Undercover's question is a sneaky twin), then the answers are shown. */
+export const ROUND_TYPES = ['describe', 'draw', 'question'];
+export const GAME_STYLES = {
+  classic: ['describe', 'describe'],
+  doodle: ['draw', 'draw'],
+  mix: ['describe', 'draw'],
+  qa: ['describe', 'question'],
+  triple: ['describe', 'draw', 'question'],
+};
+export const DRAW_MS = Number(process.env.PURRJURY_DRAW_MS) || 75_000;
+export const ANSWER_MS = Number(process.env.PURRJURY_ANSWER_MS) || 45_000;
+export const ANSWER_MAX = 50;
+// The round card ("Round 2: Draw!") shows for ~3s; the round's clock starts after it.
+const ROUND_GRACE_MS = Number(process.env.PURRJURY_ROUND_GRACE_MS ?? 3000);
 
 export class GameError extends Error {}
 const fail = (msg) => { throw new GameError(msg); };
@@ -41,9 +59,14 @@ export function makeRoomCode(taken = new Set()) {
 const EMPTY_GAME = {
   pairId: '', category: '', majority: '', undercover: '', undercoverIds: [], sequence: [],
   round: 1, turn: 0, done: {}, revealed: {}, viewing: null, votes: {}, counts: {},
-  clues: [],     // [{ round, playerId, text, ms }] public, so remote players can follow
+  rounds: ['describe', 'describe'], // the round types of this game, in order
+  phase: null,   // draw / question rounds: 'answer' (everyone working) then 'show' (all revealed)
+  deadline: 0,   // draw / question rounds: when time runs out
+  pending: {},   // draw / question rounds: playerId -> { text } or { drawId }, secret until 'show'
+  drawings: {},  // drawId -> { s: strokes }; sent to phones on request, once revealed
+  questions: null, // { majority, undercover } when the game has a question round
+  clues: [],     // [{ round, kind, playerId, text | drawId, ms }] public once revealed
   reactions: {}, // clue index -> { emoji: [playerIds] }
-  sus: {},       // discussion "sus meter": playerId -> the player they suspect
   chat: [],      // [{ id, playerId, text }] chat for this game
   turnStartedAt: 0, // when the current speaker's turn began (hidden clue timer)
   guess: null,   // the caught Undercover's last chance: { deadline, text, correct }
@@ -87,7 +110,12 @@ const norm = (t) => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 /* ---------- room settings (Room Master, between games) ---------- */
 export const CUSTOM_MAX = 60;  // custom pairs per room
 export const WORD_MAX = 24;    // characters per custom word
-export const DEFAULT_SETTINGS = { packs: DEFAULT_PACKS, customPairs: [], useCustom: false, twoUndercovers: true, maxPlayers: MAX_PLAYERS };
+// clueWords: most words in a describe clue (1, 2, or 0 for a short phrase)
+export const CLUE_WORDS = [1, 2, 0];
+export const DEFAULT_SETTINGS = {
+  packs: DEFAULT_PACKS, customPairs: [], useCustom: false, twoUndercovers: true, maxPlayers: MAX_PLAYERS,
+  rounds: GAME_STYLES.classic, clueWords: 0,
+};
 
 const cleanPair = (p) => {
   if (!p || typeof p !== 'object') return null;
@@ -121,6 +149,15 @@ export function updateSettings(room, id, patch) {
   }
   if (typeof patch.useCustom === 'boolean') s.useCustom = patch.useCustom;
   if (typeof patch.twoUndercovers === 'boolean') s.twoUndercovers = patch.twoUndercovers;
+  if (patch.rounds !== undefined) {
+    const r = Array.isArray(patch.rounds) ? patch.rounds : [];
+    if (!r.length || r.length > 3 || !r.every((t) => ROUND_TYPES.includes(t))) fail('Pick one to three rounds.');
+    s.rounds = [...r];
+  }
+  if (patch.clueWords !== undefined) {
+    if (!CLUE_WORDS.includes(patch.clueWords)) fail('Pick 1 word, 2 words or a short phrase.');
+    s.clueWords = patch.clueWords;
+  }
   if (patch.maxPlayers !== undefined) {
     const n = Math.round(Number(patch.maxPlayers));
     if (!Number.isFinite(n) || n < MIN_PLAYERS || n > MAX_PLAYERS) fail('Pick between ' + MIN_PLAYERS + ' and ' + MAX_PLAYERS + ' players.');
@@ -334,19 +371,17 @@ function continueWithout(room, id) {
   g.undercoverIds = g.undercoverIds.filter((x) => x !== id);
   g.done = strip(g.done);
   g.revealed = strip(g.revealed);
-  g.sus = Object.fromEntries(Object.entries(g.sus).filter(([v, t]) => v !== id && t !== id));
   if (g.viewing === id) g.viewing = null;
 
-  if (room.screen === 'reveal' && room.players.every((p) => g.revealed[p.id])) {
-    g.turn = 0; g.round = 1; g.done = {};
-    g.turnStartedAt = Date.now();
-    room.screen = 'describe';
-  }
+  if (room.screen === 'reveal' && room.players.every((p) => g.revealed[p.id])) { beginRound(room, 1); return; }
   if (room.screen === 'describe') {
     if (idx !== -1 && idx < g.turn) g.turn -= 1;
-    if (g.turn >= g.sequence.length) { // they were the last speaker of the round
-      if (g.round === 1) { g.round = 2; g.turn = 0; g.done = {}; g.turnStartedAt = Date.now() + ROUND2_GRACE_MS; } else room.screen = 'discuss';
-    } else if (idx === g.turn) g.turnStartedAt = Date.now(); // the next speaker's clock starts now
+    if (g.turn >= g.sequence.length) nextRoundOrDiscuss(room); // they were the last speaker of the round
+    else if (idx === g.turn) g.turnStartedAt = Date.now(); // the next speaker's clock starts now
+  }
+  if ((room.screen === 'draw' || room.screen === 'question') && g.phase === 'answer') {
+    g.pending = strip(g.pending);
+    if (room.players.every((p) => g.pending[p.id])) showAnswers(room);
   }
   if (room.screen === 'vote' || room.screen === 'tie') {
     if (g.candidates) g.candidates = g.candidates.filter((x) => x !== id);
@@ -374,6 +409,10 @@ export function assertCanRemove(room, hostId, targetId) {
 const player = (room, id) => room.players.find((p) => p.id === id) || fail('You are not in this room.');
 const isHostId = (room, id) => !!room.players.find((p) => p.id === id && p.host);
 const requireHost = (room, id) => { if (!player(room, id).host) fail('Only the Room Master can do that.'); };
+const requireHostOrHostAway = (room, id) => {
+  const host = room.players.find((p) => p.host);
+  if (host && host.connected) requireHost(room, id); else player(room, id);
+};
 const requireScreen = (room, ...screens) => { if (!screens.includes(room.screen)) fail('That step is over.'); };
 
 export function setAvatar(room, id, avatar) {
@@ -427,10 +466,13 @@ export function startGame(room, id) {
   const sequence = ids.slice(start).concat(ids.slice(0, start));
   room.lastPair = pair.id;
   room.notice = '';
+  const rounds = [...(room.settings.rounds || GAME_STYLES.classic)];
   room.game = {
     ...EMPTY_GAME,
     pairId: pair.id, category: pair.category, majority: pair.majority, undercover: pair.undercover,
-    undercoverIds, sequence,
+    undercoverIds, sequence, rounds,
+    pending: {}, drawings: {},
+    questions: rounds.includes('question') ? { ...pickOne(QUESTION_PAIRS) } : null,
   };
   room.screen = 'reveal';
 }
@@ -466,11 +508,7 @@ export function hideWord(room, id) {
   if (g.viewing !== id) fail('Tap Reveal my word first.');
   g.viewing = null;
   g.revealed = { ...g.revealed, [id]: true };
-  if (room.players.every((p) => g.revealed[p.id])) {
-    g.turn = 0; g.round = 1; g.done = {};
-    g.turnStartedAt = Date.now();
-    room.screen = 'describe';
-  }
+  if (room.players.every((p) => g.revealed[p.id])) beginRound(room, 1);
 }
 
 /* Frees the word lock if the viewer drops off. */
@@ -478,10 +516,31 @@ export function releaseViewing(room, id) {
   if (room.game && room.game.viewing === id) room.game.viewing = null;
 }
 
-/* ---------- description rounds ---------- */
+/* ---------- rounds ---------- */
 export const CLUE_MAX = 60;
-// The "Second Round" card shows for ~3s; the first speaker's clock starts after it.
-const ROUND2_GRACE_MS = 3000;
+
+/* Starts round n (1-based) of the game's rounds. Every round after the first gets a short grace
+   period while phones show the round card. */
+function beginRound(room, n) {
+  const g = room.game;
+  const now = Date.now();
+  const grace = n > 1 ? ROUND_GRACE_MS : 0;
+  const type = g.rounds[n - 1] || 'describe';
+  g.round = n; g.turn = 0; g.done = {};
+  g.pending = {}; g.phase = null; g.deadline = 0;
+  if (type === 'describe') {
+    g.turnStartedAt = now + grace;
+  } else {
+    g.phase = 'answer';
+    g.deadline = now + grace + (type === 'draw' ? DRAW_MS : ANSWER_MS);
+  }
+  room.screen = type;
+}
+function nextRoundOrDiscuss(room) {
+  const g = room.game;
+  if (g.round < g.rounds.length) beginRound(room, g.round + 1);
+  else { g.phase = null; g.deadline = 0; room.screen = 'discuss'; }
+}
 
 /* Only the player's own word is checked, so an error can't leak anything about the other word. */
 const wordOf = (g, id) => (isUndercover(g, id) ? g.undercover : g.majority);
@@ -493,22 +552,117 @@ export function completeTurn(room, id, clue) {
   if (g.sequence[g.turn] !== id) fail("It's not your turn.");
   const text = cleanText(clue, CLUE_MAX);
   if (!text) fail('Type a short clue first.');
+  const most = room.settings.clueWords || 0;
+  if (most && text.split(' ').length > most) fail(most === 1 ? 'Just one word in this room!' : 'Two words at most in this room!');
   if (saysOwnWord(g, id, text)) fail("Your clue can't contain your word!");
   const now = Date.now();
   const ms = Math.max(0, now - (g.turnStartedAt || now)); // hidden timer: how long this clue took
-  g.clues = [...g.clues, { round: g.round, playerId: id, text, ms }];
-  const done = { ...g.done, [id]: true };
+  g.clues = [...g.clues, { round: g.round, kind: 'describe', playerId: id, text, ms }];
   const next = g.turn + 1;
-  if (next < g.sequence.length) { g.done = done; g.turn = next; g.turnStartedAt = now; return; }
-  if (g.round === 1) { g.done = {}; g.turn = 0; g.round = 2; g.turnStartedAt = now + ROUND2_GRACE_MS; return; }
-  g.done = done; g.turn = next;
-  room.screen = 'discuss';
+  if (next < g.sequence.length) { g.done = { ...g.done, [id]: true }; g.turn = next; g.turnStartedAt = now; return; }
+  nextRoundOrDiscuss(room);
+}
+
+/* ---------- draw and question rounds: everyone at once, then all revealed together ---------- */
+export const PALETTE_SIZE = 8;   // colours on the drawing pad (keep in step with src/components/DrawPad.jsx)
+export const BRUSH_SIZES = 3;
+const MAX_STROKES = 400;
+const MAX_COORDS = 12_000;       // numbers per drawing (x and y each count)
+
+/* A drawing is { s: [[colour, size, x0, y0, x1, y1, …], …] } with x, y from 0 to 1000. */
+export function cleanDrawing(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.s)) fail('That drawing could not be read.');
+  if (d.s.length > MAX_STROKES) fail('That drawing has too many lines.');
+  let total = 0;
+  const strokes = [];
+  for (const st of d.s) {
+    if (!Array.isArray(st) || st.length < 4 || st.length % 2) continue;
+    const [c, w, ...pts] = st;
+    if (!Number.isInteger(c) || c < 0 || c >= PALETTE_SIZE || !Number.isInteger(w) || w < 0 || w >= BRUSH_SIZES) continue;
+    if (!pts.every((v) => Number.isInteger(v) && v >= 0 && v <= 1000)) continue;
+    total += pts.length;
+    if (total > MAX_COORDS) fail('That drawing has too much ink.');
+    strokes.push([c, w, ...pts]);
+  }
+  if (!strokes.length) fail('Draw something first!');
+  return { s: strokes };
+}
+
+function requireAnswering(room, type) {
+  requireScreen(room, type);
+  if (room.game.phase !== 'answer') fail('Time is up for this round.');
+}
+
+export function submitDrawing(room, id, drawing) {
+  requireAnswering(room, 'draw');
+  player(room, id);
+  const g = room.game;
+  if (g.pending[id]) fail('Your drawing is already in.');
+  const clean = cleanDrawing(drawing);
+  const drawId = g.round + '-' + id;
+  g.drawings = { ...g.drawings, [drawId]: clean };
+  g.pending = { ...g.pending, [id]: { drawId } };
+  if (room.players.every((p) => g.pending[p.id])) showAnswers(room);
+}
+
+export function submitAnswer(room, id, answer) {
+  requireAnswering(room, 'question');
+  player(room, id);
+  const g = room.game;
+  if (g.pending[id]) fail('Your answer is already in.');
+  const text = cleanText(answer, ANSWER_MAX);
+  if (!text) fail('Type an answer first.');
+  if (saysOwnWord(g, id, text)) fail("Your answer can't contain your word!");
+  g.pending = { ...g.pending, [id]: { text } };
+  if (room.players.every((p) => g.pending[p.id])) showAnswers(room);
+}
+
+/* Everyone is in (or time ran out): reveal every drawing or answer together, in turn order. */
+function showAnswers(room) {
+  const g = room.game;
+  const kind = room.screen === 'draw' ? 'draw' : 'answer';
+  const added = g.sequence.map((pid) => {
+    const got = g.pending[pid];
+    if (!got) return { round: g.round, kind, playerId: pid, missed: true, text: '' };
+    return kind === 'draw' ? { round: g.round, kind, playerId: pid, drawId: got.drawId } : { round: g.round, kind, playerId: pid, text: got.text };
+  });
+  g.clues = [...g.clues, ...added];
+  g.pending = {};
+  g.phase = 'show';
+  g.deadline = 0;
+}
+
+/* Time's up (the server calls this when the deadline passes). Returns true if it moved the round on. */
+export function expireRound(room, now = Date.now()) {
+  const g = room.game;
+  if (!g || (room.screen !== 'draw' && room.screen !== 'question') || g.phase !== 'answer' || now < g.deadline) return false;
+  showAnswers(room);
+  return true;
+}
+
+/* The Room Master moves on from the gallery (anyone may, if the Room Master is offline). */
+export function nextRound(room, id) {
+  requireHostOrHostAway(room, id);
+  requireScreen(room, 'draw', 'question');
+  if (room.game.phase !== 'show') fail('Wait until everyone is done.');
+  nextRoundOrDiscuss(room);
+}
+
+/* Drawings a phone asks for: only ones already revealed in this game. */
+export function revealedDrawings(room, ids) {
+  const g = room.game;
+  if (!g || !Array.isArray(ids)) return {};
+  const shown = new Set(g.clues.filter((c) => c.drawId).map((c) => c.drawId));
+  const out = {};
+  for (const did of ids.slice(0, 80)) if (typeof did === 'string' && shown.has(did) && g.drawings[did]) out[did] = g.drawings[did];
+  return out;
 }
 
 /* ---------- reactions on clues ---------- */
-export const REACTIONS = ['😂', '🤔', '🤨', '🔥', '💨'];
+// 🕵️ is "sus!": tag a clue, drawing or answer that sounds off, live, for everyone to see
+export const REACTIONS = ['🕵️', '😂', '🤔', '🔥', '💨'];
 export function reactToClue(room, id, index, emoji) {
-  requireScreen(room, 'describe', 'discuss', 'vote', 'tie');
+  requireScreen(room, 'describe', 'draw', 'question', 'discuss', 'vote', 'tie');
   player(room, id);
   const g = room.game;
   const clue = Number.isInteger(index) ? g.clues[index] : null;
@@ -522,26 +676,11 @@ export function reactToClue(room, id, index, emoji) {
   g.reactions = { ...g.reactions, [index]: forClue };
 }
 
-/* ---------- sus meter (discussion) ---------- */
-export function setSus(room, id, targetId) {
-  requireScreen(room, 'discuss');
-  player(room, id);
-  const g = room.game;
-  if (targetId === null || targetId === undefined || targetId === g.sus[id]) {
-    const { [id]: _gone, ...rest } = g.sus; // tap the same player again to take it back
-    g.sus = rest;
-    return;
-  }
-  if (targetId === id) fail("You can't suspect yourself.");
-  player(room, targetId);
-  g.sus = { ...g.sus, [id]: targetId };
-}
-
 /* ---------- chat ---------- */
 export const CHAT_MAX = 140;
 const CHAT_KEEP = 200;
 const lastChat = new Map(); // playerId -> time of last message (simple flood guard)
-export const CHAT_SCREENS = ['lobby', 'reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
+export const CHAT_SCREENS = ['lobby', 'reveal', 'describe', 'draw', 'question', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
 export const NUDGE_COOLDOWN_MS = 8000;
 const lastNudge = new Map(); // sender id -> time of their last nudge
 
@@ -715,9 +854,16 @@ export function viewFor(room, pid) {
   if (g) {
     const showsWord = screen === 'reveal' ? g.viewing === pid && !g.revealed[pid] : true;
     const decided = screen === 'lastchance' || screen === 'results';
-    const susCounts = {};
-    Object.values(g.sus).forEach((t) => { susCounts[t] = (susCounts[t] || 0) + 1; });
+    // your own question, from the start of the question round on (never the other one)
+    const qAt = g.rounds.indexOf('question') + 1;
+    const askedYet = g.questions && qAt > 0 && screen !== 'reveal' && (g.round > qAt || (g.round === qAt && screen !== 'describe' && screen !== 'draw'));
     game = {
+      rounds: g.rounds,
+      phase: g.phase,
+      msLeft: g.phase === 'answer' ? Math.max(0, g.deadline - Date.now()) : 0,
+      roundMs: screen === 'draw' ? DRAW_MS : ANSWER_MS,
+      submittedIds: g.phase === 'answer' ? Object.keys(g.pending) : [],
+      myQuestion: askedYet ? (isUndercover(g, pid) ? g.questions.undercover : g.questions.majority) : null,
       sequence: g.sequence,
       round: g.round,
       turn: g.turn,
@@ -731,8 +877,6 @@ export function viewFor(room, pid) {
       tieCount: g.tieCount,
       clues: g.clues,
       reactions: g.reactions,
-      susCounts,
-      mySus: g.sus[pid] || null,
       chat: g.chat,
       undercoverCount: g.undercoverIds.length,
       counts: screen === 'tie' || decided ? g.counts : {},
@@ -753,6 +897,7 @@ export function viewFor(room, pid) {
         awarded: g.awarded || {},
         speeds: g.speeds || [],
         quickest: g.quickest || [],
+        questions: g.questions,
       } : null,
     };
   }
@@ -797,9 +942,13 @@ export function upgradeRoom(room) {
     if (!g.undercoverIds) g.undercoverIds = g.undercoverId ? [g.undercoverId] : [];
     delete g.undercoverId;
     g.reactions = g.reactions || {};
-    g.sus = g.sus || {};
+    delete g.sus;
     g.chat = g.chat || [];
     g.clues = g.clues || [];
+    g.rounds = g.rounds || ['describe', 'describe'];
+    g.pending = g.pending || {};
+    g.drawings = g.drawings || {};
+    if (g.questions === undefined) g.questions = null;
   }
   return room;
 }

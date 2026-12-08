@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { send } from '../socket.js';
-import { PlayersStep, WordsStep, RadioPanel } from '../components/RoomSettings.jsx';
+import { PlayersStep, GameStep, WordsStep, RadioPanel } from '../components/RoomSettings.jsx';
 
-/* The Room Master's quick setup right after creating a room: players → words → radio.
+/* The Room Master's quick setup right after creating a room: players → game → words → radio.
    Only the Room Master sees this; everyone else just joins and picks a character.
    Every change is saved as it's made; "Done" just moves on. Reopened later from the lobby. */
 const STEPS = [
   { id: 'players', label: 'Players', title: 'Who can join?' },
+  { id: 'game', label: 'Game', title: 'Pick your game' },
   { id: 'words', label: 'Words', title: 'Pick your words' },
   { id: 'radio', label: 'Radio', title: 'Tune the room radio' },
 ];
@@ -20,11 +21,11 @@ export default function Setup({ ctx, first, onDone }) {
   const noWords = view.room.poolSize === 0;
 
   const go = (n) => {
-    if (n > step && step === 1 && noWords) { setErr('Pick at least one word pack or add your own pairs.'); return; }
+    if (n > step && STEPS[step].id === 'words' && noWords) { setErr('Pick at least one word pack or add your own pairs.'); return; }
     setErr(''); setStep(n); window.scrollTo(0, 0);
   };
   const finish = async () => {
-    if (noWords) { setErr('Pick at least one word pack or add your own pairs.'); setStep(1); return; }
+    if (noWords) { setErr('Pick at least one word pack or add your own pairs.'); setStep(STEPS.findIndex((x) => x.id === 'words')); return; }
     if (first) await send('setup:done');
     onDone();
   };
@@ -51,6 +52,7 @@ export default function Setup({ ctx, first, onDone }) {
 
       <div className="card setup-card" key={s.id}>
         {s.id === 'players' && <PlayersStep ctx={ctx} setErr={setErr} />}
+        {s.id === 'game' && <GameStep ctx={ctx} setErr={setErr} />}
         {s.id === 'words' && <WordsStep ctx={ctx} err={err} setErr={setErr} />}
         {s.id === 'radio' && <RadioPanel ctx={ctx} canTune />}
       </div>

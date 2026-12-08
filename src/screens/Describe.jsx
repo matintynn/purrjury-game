@@ -1,21 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
-import RoundTransition from '../components/RoundTransition.jsx';
 import ClueReactions from '../components/ClueReactions.jsx';
 import { NudgeButton } from '../components/Nudge.jsx';
 
 export default function Describe({ ctx }) {
-  const { g, me, accent, act, error, busy, nameOf, avatarOf, cluesOf, labelOf } = ctx;
+  const { g, me, view, accent, act, error, busy, nameOf, avatarOf, labelOf } = ctx;
   const [peek, setPeek] = useState(false);
   const [clue, setClue] = useState('');
-  // Play the "Second Round" transition when round 1 ends while this screen is open
-  // (not when someone reconnects in the middle of round 2).
-  const [showRound2, setShowRound2] = useState(false);
-  const lastRound = useRef(g.round);
-  useEffect(() => {
-    if (lastRound.current === 1 && g.round === 2) setShowRound2(true);
-    lastRound.current = g.round;
-  }, [g.round]);
+  // The room's clue length: 1 word, up to 2 words, or a short phrase (0)
+  const most = view.room.settings.clueWords || 0;
+  const words = clue.trim() ? clue.trim().split(/\s+/).length : 0;
+  const tooLong = most > 0 && words > most;
   const submitClue = async (e) => {
     e.preventDefault();
     const res = await act('turn:done', { clue });
@@ -28,17 +23,16 @@ export default function Describe({ ctx }) {
 
   return (
     <div className="fade stack">
-      {showRound2 && <RoundTransition onDone={() => setShowRound2(false)} />}
       <div className="card stack" style={{ gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <div className="eyebrow">Round {g.round} of 2</div>
+          <div className="eyebrow">Round {g.round} of {(g.rounds || []).length || 2} · 💬 Describe</div>
           <div className="pill">{doneCount} of {perRound} done</div>
         </div>
         <div className="bar"><div style={{ width: Math.round((doneCount / perRound) * 100) + '%' }} /></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <Avatar config={avatarOf(speaker)} size={52} label={nameOf(speaker) + "'s avatar"} />
           <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.2 }}>
-            {isMyTurn ? "It's your turn! Type a short clue for your word." : 'Waiting for ' + nameOf(speaker) + ' to describe.'}
+            {isMyTurn ? "It's your turn! " + (most === 1 ? 'One word' : most === 2 ? 'Up to two words' : 'A short clue') + ' for your word.' : 'Waiting for ' + nameOf(speaker) + ' to describe.'}
           </div>
         </div>
         {!isMyTurn && speaker && <NudgeButton targetId={speaker} name={nameOf(speaker)} />}
@@ -66,8 +60,12 @@ export default function Describe({ ctx }) {
         <form onSubmit={submitClue} className="card stack" style={{ gap: 10 }}>
           <label htmlFor="pj-clue" style={{ color: 'var(--cream)', fontWeight: 800 }}>Your clue</label>
           <input id="pj-clue" value={clue} onChange={(e) => setClue(e.target.value)} maxLength={60} autoComplete="off" autoFocus
-            placeholder="One short clue. Don't say your word!" />
-          <button type="submit" className="btn" style={{ background: accent }} disabled={busy || !clue.trim()}>Submit clue</button>
+            aria-describedby="pj-clue-rule" aria-invalid={tooLong || undefined}
+            placeholder={(most === 1 ? 'Just one word.' : most === 2 ? 'One or two words.' : 'One short clue.') + " Don't say your word!"} />
+          <div id="pj-clue-rule" className={'caption' + (tooLong ? ' clue-rule-bad' : '')}>
+            {most === 0 ? 'Any short clue in this room.' : tooLong ? (most === 1 ? 'Just one word in this room!' : 'Two words at most in this room!') : words + ' of ' + most + ' word' + (most === 1 ? '' : 's')}
+          </div>
+          <button type="submit" className="btn" style={{ background: accent }} disabled={busy || !clue.trim() || tooLong}>Submit clue</button>
         </form>
       )}
       {error && <div role="alert" className="error">{error}</div>}

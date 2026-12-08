@@ -17,7 +17,7 @@ const URL = `http://localhost:${PORT}`;
 /* Starts a game server on its own port. extra: env overrides (storage settings). */
 async function startServer(port, extra = {}) {
   const proc = spawn(process.execPath, ['server/index.js'], {
-    env: { ...process.env, PORT: String(port), PURRJURY_ROOM_IDLE_MS: '1500', PURRJURY_GUESS_MS: '1200', PURRJURY_REVEAL_GRACE_MS: '0', REDIS_URL: '', PURRJURY_STORE_FILE: '', ...extra },
+    env: { ...process.env, PORT: String(port), PURRJURY_ROOM_IDLE_MS: '1500', PURRJURY_GUESS_MS: '1200', PURRJURY_REVEAL_GRACE_MS: '0', PURRJURY_ROUND_GRACE_MS: '0', PURRJURY_DRAW_MS: '2500', PURRJURY_ANSWER_MS: '4000', REDIS_URL: '', PURRJURY_STORE_FILE: '', ...extra },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   let out = '';
@@ -424,6 +424,105 @@ try {
     ps.forEach((p) => p.s.disconnect());
   }
 
+  console.log('Clue length');
+  {
+    const ps = await readyRoom(['CL1', 'CL2', 'CL3']);
+    const [h] = ps;
+    assert.match((await h.send('settings:update', { patch: { clueWords: 5 } })).error, /1 word, 2 words/);
+    assert.ok((await h.send('settings:update', { patch: { clueWords: 1 } })).ok);
+    await h.until((s) => s.room.settings.clueWords === 1);
+    assert.ok((await h.send('game:start')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
+    await revealAll(ps);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'describe')));
+    const sp = ps.find((p) => p.state.me === h.state.game.sequence[0]);
+    assert.match((await sp.send('turn:done', { clue: 'two words' })).error, /one word/);
+    assert.ok((await sp.send('turn:done', { clue: 'single' })).ok);
+    ok('1-word rooms refuse longer clues');
+    ps.forEach((p) => p.s.disconnect());
+  }
+
+  console.log('Draw rounds');
+  {
+    const ps = await readyRoom(['D1', 'D2', 'D3']);
+    const [h, a, b] = ps;
+    assert.match((await h.send('settings:update', { patch: { rounds: ['draw', 'sing'] } })).error, /one to three rounds/);
+    assert.ok((await h.send('settings:update', { patch: { rounds: ['draw', 'draw'] } })).ok);
+    assert.ok((await h.send('game:start')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
+    await revealAll(ps);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'draw' && s.game.phase === 'answer')));
+    assert.ok(h.state.game.msLeft > 0);
+    ok('doodle game: after the words, everyone draws at once on a clock');
+    const pic = { s: [[0, 1, 100, 100, 500, 500, 900, 120], [3, 2, 10, 990, 990, 10]] };
+    assert.match((await a.send('draw:submit', { drawing: { s: [] } })).error, /Draw something/);
+    assert.match((await a.send('draw:submit', { drawing: { s: [[0, 1, 5000, 1]] } })).error, /Draw something/);
+    assert.ok((await a.send('draw:submit', { drawing: pic })).ok);
+    assert.match((await a.send('draw:submit', { drawing: pic })).error, /already in/);
+    await b.until((s) => s.game.submittedIds.includes(a.state.me));
+    assert.ok(!JSON.stringify(b.state).includes('900,120') && !JSON.stringify(b.state).includes('"s":'));
+    const early = await new Promise((r) => b.s.emit('drawings:get', { ids: ['1-' + a.state.me] }, r));
+    assert.deepEqual(early.drawings, {});
+    ok('drawings stay secret until everyone is done (only who has finished shows)');
+    assert.match((await h.send('round:next')).error, /everyone is done/);
+    assert.ok((await b.send('draw:submit', { drawing: pic })).ok);
+    assert.ok((await h.send('draw:submit', { drawing: pic })).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.game.phase === 'show')));
+    const shown = h.state.game.clues.filter((c) => c.kind === 'draw');
+    assert.equal(shown.length, 3);
+    const got = await new Promise((r) => b.s.emit('drawings:get', { ids: shown.map((c) => c.drawId) }, r));
+    assert.equal(Object.keys(got.drawings).length, 3);
+    assert.deepEqual(got.drawings[shown.find((c) => c.playerId === a.state.me).drawId], pic);
+    ok('everyone done → gallery: all drawings shown together, phones fetch them on request');
+    const notMine = h.state.game.clues.findIndex((c) => c.playerId !== a.state.me);
+    assert.ok((await a.send('clue:react', { index: notMine, emoji: '🕵️' })).ok);
+    ok('drawings can be tagged 🕵️ sus! in the gallery');
+    assert.match((await a.send('round:next')).error, /Room Master/);
+    assert.ok((await h.send('round:next')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'draw' && s.game.round === 2 && s.game.phase === 'answer')));
+    // nobody finishes: the clock runs out and the round is shown anyway
+    assert.ok((await a.send('draw:submit', { drawing: pic })).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.game.phase === 'show', 6000)));
+    const r2 = h.state.game.clues.filter((c) => c.round === 2);
+    assert.equal(r2.filter((c) => c.missed).length, 2);
+    ok('when time runs out, the round is shown with whatever was drawn');
+    assert.ok((await h.send('round:next')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'discuss')));
+    ok('after the last round → discussion');
+    ps.forEach((p) => p.s.disconnect());
+  }
+
+  console.log('Question rounds');
+  {
+    const ps = await readyRoom(['Q1', 'Q2', 'Q3', 'Q4']);
+    const [h] = ps;
+    assert.ok((await h.send('settings:update', { patch: { rounds: ['question'] } })).ok);
+    assert.ok((await h.send('game:start')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
+    assert.ok(ps.every((p) => p.state.game.myQuestion === null));
+    await revealAll(ps);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'question' && s.game.myQuestion)));
+    const uc = undercoverOf(ps);
+    const others = ps.filter((p) => p !== uc);
+    assert.ok(others.every((p) => p.state.game.myQuestion === others[0].state.game.myQuestion));
+    assert.notEqual(uc.state.game.myQuestion, others[0].state.game.myQuestion);
+    assert.ok(ps.every((p) => !JSON.stringify(p.state).includes(p === uc ? others[0].state.game.myQuestion : uc.state.game.myQuestion)));
+    ok('question round: everyone gets the same question, the Undercover a twin, nobody sees the other one');
+    assert.match((await uc.send('answer:submit', { text: 'it is ' + uc.state.game.myWord })).error, /can't contain your word/);
+    for (const p of ps) assert.ok((await p.send('answer:submit', { text: 'answer from ' + p.label })).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.game.phase === 'show')));
+    assert.equal(h.state.game.clues.filter((c) => c.kind === 'answer').length, 4);
+    ok('answers are revealed together once everyone has answered');
+    assert.ok((await h.send('round:next')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'discuss')));
+    assert.ok((await h.send('vote:open')).ok);
+    for (const p of ps) assert.ok((await p.send('vote:lock', { targetId: p === others[0] ? others[1].state.me : others[0].state.me })).ok);
+    const res = await finish(ps);
+    assert.ok(res.questions && res.questions.majority && res.questions.undercover);
+    ok('results show both questions');
+    ps.forEach((p) => p.s.disconnect());
+  }
+
   console.log('Room Master gone mid-game');
   {
     const ps = await readyRoom(['M1', 'M2', 'M3']);
@@ -621,24 +720,18 @@ try {
     assert.ok((await fan.send('clue:react', { index: 0, emoji: '😂' })).ok);
     ok('reactions on clues: everyone sees them, tap again to take back, not on your own clue');
 
-    // finish the clue rounds, then the sus meter
+    // "sus!" is a live reaction on a clue
+    const tagger = ps.find((p) => p !== first && p !== fan);
+    assert.ok((await tagger.send('clue:react', { index: 0, emoji: '🕵️' })).ok);
+    await h.until((s) => (s.game.reactions[0] || {})['🕵️']?.length === 1);
+    ok('🕵️ sus! tags a clue live, for everyone to see');
+    // finish the clue rounds
     for (let i = 0; i < 5; i++) { const t = turnOf(); assert.ok((await t.send('turn:done', { clue: 'clue ' + i })).ok); await wait(20); }
     await Promise.all(ps.map((p) => p.until((s) => s.screen === 'discuss')));
-    const [p1, p2, p3] = ps;
-    assert.match((await p1.send('sus:set', { targetId: p1.state.me })).error, /yourself/);
-    assert.ok((await p1.send('sus:set', { targetId: p2.state.me })).ok);
-    assert.ok((await p3.send('sus:set', { targetId: p2.state.me })).ok);
-    await p2.until((s) => s.game.susCounts[p1.state.me] === undefined && s.game.susCounts[p2.state.me] === 2);
-    assert.equal(p2.state.game.mySus, null);
-    assert.equal(p1.state.game.mySus, p2.state.me);
-    assert.ok(!JSON.stringify(p2.state.game).includes('"sus":'), 'who suspects whom stays private');
-    assert.ok((await p1.send('sus:set', { targetId: p2.state.me })).ok); // tap again: take it back
-    await p2.until((s) => s.game.susCounts[p2.state.me] === 1);
-    ok('sus meter: live counts for everyone, your own pick private, tap again to take back');
+    assert.ok(!('susCounts' in h.state.game) && !('mySus' in h.state.game));
+    ok('no more sus meter: the old vote-like board is gone');
     assert.ok((await h.send('vote:open')).ok);
     await h.until((s) => s.screen === 'vote');
-    assert.match((await p1.send('sus:set', { targetId: p3.state.me })).error, /step is over/);
-    ok('sus meter closes when voting opens');
     // everyone votes for the player with the 😂 clue
     for (const p of ps) assert.ok((await p.send('vote:lock', { targetId: p === first ? fan.state.me : first.state.me })).ok);
     const rr = await finish(ps, 'nope');

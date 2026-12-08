@@ -9,6 +9,9 @@ import Picker, { AVATAR_KEY } from './screens/Picker.jsx'; // the full builder (
 import Lobby from './screens/Lobby.jsx';
 import Reveal from './screens/Reveal.jsx';
 import Describe from './screens/Describe.jsx';
+import Draw from './screens/Draw.jsx';
+import Question from './screens/Question.jsx';
+import RoundTransition from './components/RoundTransition.jsx';
 import Discuss from './screens/Discuss.jsx';
 import Vote from './screens/Vote.jsx';
 import Tie from './screens/Tie.jsx';
@@ -23,7 +26,7 @@ import SettingsMenu from './components/SettingsMenu.jsx';
 import { play } from './sound.js';
 import useGameSounds from './useGameSounds.js';
 
-const CHAT_SCREENS = ['lobby', 'reveal', 'describe', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
+const CHAT_SCREENS = ['lobby', 'reveal', 'describe', 'draw', 'question', 'discuss', 'vote', 'tie', 'lastchance', 'results'];
 
 export const ACCENT = '#ff6b5b';
 
@@ -75,7 +78,7 @@ export default function App() {
   // Clear stale errors and scroll to top whenever the step changes.
   const picked = !!(view && view.room && (view.room.players.find((p) => p.id === view.me) || {}).avatarDone);
   const inSetup = !!(view && view.screen === 'lobby' && (view.room.players.find((p) => p.id === view.me) || {}).host && (!view.room.setupDone || setupOpen));
-  const stepKey = view ? `${view.screen}:${g ? g.tieCount : ''}:${picked}:${inSetup}` : page;
+  const stepKey = view ? `${view.screen}:${g ? g.tieCount + ':' + g.round + ':' + g.phase : ''}:${picked}:${inSetup}` : page;
   useEffect(() => {
     setError('');
     scrRef.current?.scrollTo?.(0, 0);
@@ -96,8 +99,8 @@ export default function App() {
       // Name for list rows next to an avatar: your own row says "Me" so you can spot yourself.
       labelOf: (id) => (id === view.me ? 'Me' : find(id) ? find(id).name : '?'),
       avatarOf: (id) => (find(id) ? find(id).avatar : DEFAULT_AVATAR),
-      // Typed clues, in round order, so remote players can follow along.
-      cluesOf: (id) => ((view.game && view.game.clues) || []).filter((c) => c.playerId === id).map((c) => c.text),
+      // A player's clues (typed clues, drawings and answers), in round order.
+      cluesOf: (id) => ((view.game && view.game.clues) || []).filter((c) => c.playerId === id),
       // the same clues with their position in the game, for reactions
       clueEntriesOf: (id) => ((view.game && view.game.clues) || []).map((c, index) => ({ ...c, index })).filter((c) => c.playerId === id),
     };
@@ -108,6 +111,7 @@ export default function App() {
   const needsMe = !!(ctx && ctx.me && ctx.g && (
     (view.screen === 'reveal' && ctx.g.revealTurn === ctx.me.id && !ctx.g.viewing) ||
     (view.screen === 'describe' && ctx.g.sequence[ctx.g.turn] === ctx.me.id) ||
+    ((view.screen === 'draw' || view.screen === 'question') && ctx.g.phase === 'answer' && !(ctx.g.submittedIds || []).includes(ctx.me.id)) ||
     (view.screen === 'vote' && !ctx.g.votedIds.includes(ctx.me.id)) ||
     (view.screen === 'lastchance' && ctx.g.verdict && ctx.g.verdict.eliminatedId === ctx.me.id)
   ));
@@ -118,6 +122,20 @@ export default function App() {
     document.title = '🐾 Your turn! · PURRJURY';
     return () => { document.title = 'PURRJURY'; };
   }, [needsMe, view && view.screen]);
+
+  // A round card ("Second Round · Draw!") when the next round starts while this phone watches
+  // (not when someone reconnects in the middle of a round).
+  const [roundCard, setRoundCard] = useState(null);
+  const lastRound = useRef(null);
+  const roundNow = view && view.game ? view.game.round : null;
+  useEffect(() => {
+    const before = lastRound.current;
+    lastRound.current = roundNow;
+    if (before && roundNow && roundNow > before && view.game.rounds) {
+      setRoundCard({ round: roundNow, type: view.game.rounds[roundNow - 1], key: Date.now() });
+    }
+    if (!roundNow) setRoundCard(null);
+  }, [roundNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The verdict gets its dramatic reveal when the last vote comes in (not when reconnecting later).
   const [reveal, setReveal] = useState(null);
@@ -169,6 +187,8 @@ export default function App() {
     else if (view.screen === 'lobby') body = <Lobby ctx={ctx} onLeave={leaveRoom} />;
     else if (view.screen === 'reveal') body = <Reveal ctx={ctx} />;
     else if (view.screen === 'describe') body = <Describe ctx={ctx} />;
+    else if (view.screen === 'draw') body = <Draw ctx={ctx} />;
+    else if (view.screen === 'question') body = <Question ctx={ctx} />;
     else if (view.screen === 'discuss') body = <Discuss ctx={ctx} />;
     else if (view.screen === 'vote') body = <Vote ctx={ctx} />;
     else if (view.screen === 'tie') body = <Tie ctx={ctx} />;
@@ -205,6 +225,7 @@ export default function App() {
         </div>
       </main>
       {ctx && <NudgeAlert nameOf={ctx.nameOf} />}
+      {ctx && roundCard && <RoundTransition key={roundCard.key} round={roundCard.round} type={roundCard.type} onDone={() => setRoundCard(null)} />}
       {ctx && reveal && <VoteReveal key={reveal.key} ctx={ctx} verdict={reveal} onDone={() => setReveal(null)} />}
     </div>
   );
