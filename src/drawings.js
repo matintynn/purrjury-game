@@ -35,3 +35,6 @@ export function useDrawing(id) {
   useEffect(() => { request(id); }, [id]);
   return id ? cache.get(id) || null : null;
 }
+
+/* A drawing already fetched (or null), for building the download image. */
+export const cachedDrawing = (id) => cache.get(id) || null;

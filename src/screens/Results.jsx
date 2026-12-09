@@ -2,6 +2,7 @@ import Avatar from '../components/Avatar.jsx';
 import Leaderboard from '../components/Leaderboard.jsx';
 import { ClueLine } from '../components/Clues.jsx';
 import NightRecap from '../components/NightRecap.jsx';
+import Exhibition from '../components/Exhibition.jsx';
 
 const votesText = (n = 0) => n + (n === 1 ? ' vote' : ' votes');
 
@@ -86,6 +87,7 @@ export default function Results({ ctx, onLeave }) {
       )}
 
       <Leaderboard ctx={ctx} awarded={r.awarded} speeds={r.speeds} quickest={r.quickest} />
+      <Exhibition ctx={ctx} />
       <NightRecap ctx={ctx} />
 
       <div className="card stack" style={{ gap: 8 }}>

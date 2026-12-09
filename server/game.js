@@ -231,9 +231,16 @@ export function finishSetup(room, id) {
   room.setupDone = true;
 }
 
+/* Room codes are 3 letters then 3 digits. Typed codes are forgiving: case, spaces and dashes don't
+   matter, and an O, I or L in the number part counts as 0 or 1. */
+export function normalizeCode(code) {
+  const raw = (typeof code === 'string' ? code : '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  return raw.slice(0, 3) + raw.slice(3).replace(/O/g, '0').replace(/[IL]/g, '1');
+}
+
 export function joinRoom(room, { code, name, playerId, avatar }) {
   const n = cleanText(name, 16);
-  const c = cleanText(code, 6).toUpperCase();
+  const c = normalizeCode(code);
   if (!n) fail('Enter your player name so everyone knows who you are.');
   if (!c) fail('Enter the room code from the Room Master.');
   if (!room) fail('No room called ' + c + ' is open. Check the code.');
@@ -479,6 +486,7 @@ function dealGame(room, keep = {}) {
     pairId: pair.id, category: pair.category, majority: pair.majority, undercover: pair.undercover,
     undercoverIds, sequence, rounds,
     pending: {}, drawings: {},
+    gid: Math.random().toString(36).slice(2, 8), // tags this game's drawings
     questions: pickQuestions(rounds),
     ...keep,
   };
@@ -591,11 +599,9 @@ function nextRoundOrDiscuss(room) {
 const wordOf = (g, id) => (isUndercover(g, id) ? g.undercover : g.majority);
 const saysOwnWord = (g, id, text) => norm(text).includes(norm(wordOf(g, id)));
 
-/* The room's clue length belongs to the talking styles (Classic, Questions): games with a drawing
-   round keep short phrases. It applies to described clues and question answers alike. */
-export const clueLimit = (settings, rounds) => (rounds.includes('draw') ? 0 : settings.clueWords || 0);
+/* The room's clue length applies to described clues and question answers alike. */
 function checkLength(room, text) {
-  const most = clueLimit(room.settings, room.game.rounds);
+  const most = room.settings.clueWords || 0;
   if (most && text.split(' ').length > most) fail(most === 1 ? 'Just one word in this room!' : 'Two words at most in this room!');
 }
 
@@ -605,8 +611,8 @@ export function completeTurn(room, id, clue) {
   if (g.sequence[g.turn] !== id) fail("It's not your turn.");
   const text = cleanText(clue, CLUE_MAX);
   if (!text) fail('Type a short clue first.');
-  checkLength(room, text);
   if (saysOwnWord(g, id, text)) fail("Your clue can't contain your word!");
+  checkLength(room, text);
   const now = Date.now();
   const ms = Math.max(0, now - (g.turnStartedAt || now)); // hidden timer: how long this clue took
   g.clues = [...g.clues, { round: g.round, kind: 'describe', playerId: id, text, ms }];
@@ -651,7 +657,8 @@ export function submitDrawing(room, id, drawing) {
   const g = room.game;
   if (g.pending[id]) fail('Your drawing is already in.');
   const clean = cleanDrawing(drawing);
-  const drawId = g.round + '-' + id;
+  // unique per game, so phones never show a cached drawing from an earlier game
+  const drawId = (g.gid || 'g') + '-' + g.round + '-' + id;
   g.drawings = { ...g.drawings, [drawId]: clean };
   g.pending = { ...g.pending, [id]: { drawId } };
   if (room.players.every((p) => g.pending[p.id])) showAnswers(room);
@@ -664,8 +671,8 @@ export function submitAnswer(room, id, answer) {
   if (g.pending[id]) fail('Your answer is already in.');
   const text = cleanText(answer, ANSWER_MAX);
   if (!text) fail('Type an answer first.');
-  checkLength(room, text);
   if (saysOwnWord(g, id, text)) fail("Your answer can't contain your word!");
+  checkLength(room, text);
   g.pending = { ...g.pending, [id]: { text } };
   if (room.players.every((p) => g.pending[p.id])) showAnswers(room);
 }

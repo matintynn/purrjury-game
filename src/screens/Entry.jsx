@@ -26,9 +26,11 @@ export function Join({ draft, update, onSubmit, onBack, error, busy }) {
       <div className="hand" style={{ fontSize: 24, color: 'var(--teal)' }}>got a code?</div>
       <h2 className="h-big">Join a room</h2>
       <label htmlFor="pj-join-code">Room code</label>
-      <input id="pj-join-code" value={draft.joinCode} onChange={(e) => update({ joinCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })}
-        placeholder="Code from the Room Master" maxLength={6} autoComplete="off" autoCapitalize="characters"
-        style={{ letterSpacing: '.12em', textTransform: 'uppercase' }} />
+      {/* Kept as typed (shown in capitals): rewriting each keystroke garbles some phone keyboards,
+          and autocorrect could turn a code into a word. The server tidies it up. */}
+      <input id="pj-join-code" value={draft.joinCode} onChange={(e) => update({ joinCode: e.target.value.replace(/\s+/g, '') })}
+        placeholder="Code from the Room Master" maxLength={8} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+        enterKeyHint="go" style={{ letterSpacing: '.12em', textTransform: 'uppercase' }} />
       <label htmlFor="pj-join-name">Your player name</label>
       <input id="pj-join-name" value={draft.name} onChange={(e) => update({ name: e.target.value })}
         placeholder="Your name" maxLength={16} autoComplete="off" />

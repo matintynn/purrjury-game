@@ -54,8 +54,9 @@ export const GAME_STYLES = [
   { id: 'qadoodle', name: 'Questions & Doodle', rounds: ['question', 'draw'], desc: 'Answer a question, then draw your word.' },
   { id: 'triple', name: 'Triple Threat', rounds: ['describe', 'draw', 'question'], desc: 'Describe, draw, then answer. The full party.' },
 ];
-/* Clue length belongs to the talking styles (Classic, Questions); keep in step with clueLimit on the server. */
-export const clueLimitOn = (rounds) => !(rounds || []).includes('draw');
+/* Clue length belongs to the talking rounds (Classic's describe, Questions' answers), so it shows for
+   every style that has one of them: all but Doodle. */
+export const clueLimitOn = (rounds) => (rounds || []).some((r) => r === 'describe' || r === 'question');
 const ROUND_ICON = { describe: '💬', draw: '🎨', question: '❓' };
 export const styleOf = (rounds) => GAME_STYLES.find((s) => s.rounds.join() === (rounds || []).join()) || null;
 export const CLUE_LENGTHS = [
@@ -90,14 +91,13 @@ export function GameStep({ ctx, setErr }) {
         </div>
       </div>
       {showLength && <div className="stack clue-length" style={{ gap: 8 }}>
-        <div className="settings-label">{current && current.id === 'questions' ? 'Answer length' : 'Clue length'}</div>
+        <div className="settings-label">{current && current.id === 'questions' ? 'Answer length' : (settings.rounds || []).includes('question') ? 'Clue & answer length' : 'Clue length'}</div>
         <div className="segmented" role="radiogroup" aria-label="How long a clue can be">
           {CLUE_LENGTHS.map((c) => {
             const on = (settings.clueWords || 0) === c.value;
             return (
               <button key={c.value} type="button" role="radio" aria-checked={on} className={'segmented-btn' + (on ? ' on' : '')}
                 onClick={() => update({ clueWords: c.value })}>
-                {on && <span className="segmented-check" aria-hidden="true">✓</span>}
                 <b>{c.label}</b><span>{c.desc}</span>
               </button>
             );

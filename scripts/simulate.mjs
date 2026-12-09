@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { startFakeRedis } from './fake-redis.mjs';
 import { WORD_BANK } from '../server/wordBank.js';
 import {
-  resolveVotes, createRoom, startGame, joinRoom, revealTurn, showWord, hideWord, wordPool, guessMatches, updateSettings, nightAwards,
+  resolveVotes, createRoom, startGame, joinRoom, revealTurn, showWord, hideWord, wordPool, guessMatches, updateSettings, nightAwards, normalizeCode,
 } from '../server/game.js';
 
 const PORT = 3999;
@@ -489,6 +489,9 @@ try {
     assert.ok((await h.send('round:next')).ok);
     await Promise.all(ps.map((p) => p.until((s) => s.screen === 'discuss')));
     ok('after the last round → discussion');
+    const ids = h.state.game.clues.filter((c) => c.drawId).map((c) => c.drawId);
+    assert.ok(ids.every((d) => /^[a-z0-9]+-\d-/.test(d)) && new Set(ids.map((d) => d.split('-')[0])).size === 1);
+    ok('drawing ids carry a per-game tag, so phones never show an earlier game\'s drawing');
     ps.forEach((p) => p.s.disconnect());
   }
 
@@ -805,6 +808,22 @@ try {
 
   console.log('Rules units');
   {
+    assert.equal(normalizeCode(' gug 993 '), 'GUG993');
+    assert.equal(normalizeCode('gug-99o'), 'GUG990');
+    assert.equal(normalizeCode('ABC1l2'), 'ABC112');
+    assert.equal(normalizeCode(null), '');
+    ok('typed room codes are forgiving: case, spaces, dashes, O/0 and I/L/1 in the numbers');
+    {
+      const room = createRoom({ code: 'GID123', roomName: 'x', name: 'A', playerId: 'a' });
+      joinRoom(room, { code: 'gid 123', name: 'B', playerId: 'b' });
+      joinRoom(room, { code: 'GID123', name: 'C', playerId: 'c' });
+      room.players.forEach((p) => { p.ready = true; });
+      startGame(room, 'a'); const first = room.game.gid;
+      room.game = null; room.screen = 'lobby';
+      startGame(room, 'a');
+      assert.ok(first && room.game.gid && first !== room.game.gid);
+      ok('each game gets its own drawing tag');
+    }
     assert.ok(guessMatches('pizza', 'Pizza'));
     assert.ok(guessMatches('PIZZAS!', 'Pizza'));
     assert.ok(guessMatches('swiming pool', 'Swimming Pool'));

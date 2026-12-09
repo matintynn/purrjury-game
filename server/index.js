@@ -203,7 +203,7 @@ io.on('connection', (socket) => {
   });
 
   on('room:join', ({ code, name, avatar }) => {
-    const c = typeof code === 'string' ? code.trim().toUpperCase() : '';
+    const c = G.normalizeCode(code);
     const room = rooms.get(c);
     const playerId = newId();
     G.joinRoom(room, { code: c, name, playerId, avatar });

@@ -62,7 +62,7 @@ export default function useGameSounds(view) {
   // a soft pop on every candy button tap
   useEffect(() => {
     const onClick = (e) => {
-      const b = e.target.closest && e.target.closest('.btn, .btn-secondary, .pack-card, .stepper-btn, .radio-preset, .clue-picker button');
+      const b = e.target.closest && e.target.closest('.btn, .btn-secondary, .pack-card, .segmented-btn, .stepper-btn, .radio-preset, .clue-picker button');
       if (b && !b.disabled) play('pop');
     };
     document.addEventListener('click', onClick, true);

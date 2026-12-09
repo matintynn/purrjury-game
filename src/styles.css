@@ -553,7 +553,7 @@ h1, h2 { margin: 0; font-weight: 800; line-height: 1.05; }
 
 /* Lobby: game settings */
 .settings-label { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-.pack-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.pack-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 /* category cards: cartoon stickers with a check badge on the corner when picked */
 .pack-card {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; cursor: pointer;
@@ -949,7 +949,17 @@ input.check:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .answer-row { animation: none; } }
 
 /* setup: game style and clue length */
-.style-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.style-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+/* three cards a row on phones too: smaller type so the names fit */
+@media (max-width: 560px) {
+  .pack-grid, .style-grid { gap: 8px; }
+  .pack-grid .pack-card, .style-grid .pack-card { padding: 10px 9px 9px; border-radius: 15px; border-width: 2.5px; }
+  .pack-grid .pack-name, .style-grid .pack-name { font-size: 15px; overflow-wrap: anywhere; }
+  .pack-grid .pack-desc, .style-grid .pack-desc { font-size: 11.5px; }
+  .pack-grid .pack-count { font-size: 10.5px; }
+  .style-icons { font-size: 17px; }
+  .pack-check { width: 28px; height: 28px; font-size: 15px; top: -10px; right: -8px; }
+}
 .style-icons { display: flex; gap: 4px; font-size: 22px; margin-bottom: 2px; }
 .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--chip-idle); padding: 5px; border-radius: 18px; }
 .segmented-btn {
@@ -961,11 +971,6 @@ input.check:disabled { cursor: not-allowed; }
 .segmented-btn.on {
   background: var(--yellow); color: var(--ink); border-color: rgba(14, 11, 28, .7);
   box-shadow: 0 5px 0 #0e0b1c; transform: translateY(-3px) rotate(-1deg); z-index: 1;
-}
-.segmented-check {
-  position: absolute; top: -11px; right: -8px; width: 26px; height: 26px; border-radius: 50%;
-  display: grid; place-items: center; background: var(--teal); color: var(--ink); font-size: 14px; font-weight: 900;
-  border: 3px solid var(--ink); box-shadow: 0 2px 0 #0e0b1c; animation: checkPop .25s cubic-bezier(.3, 1.6, .5, 1);
 }
 .segmented { padding: 9px 7px 7px; overflow: visible; }
 .clue-length { animation: fadeUp .2s ease; }
@@ -993,3 +998,8 @@ input.check:disabled { cursor: not-allowed; }
 @media (hover: hover) { .skip-link:not(.done):hover { color: var(--cream); border-color: rgba(255, 255, 255, .35); } }
 .skip-link.done { border-style: solid; color: var(--teal); }
 .skip-confirm { margin-top: 18px; gap: 8px; }
+
+/* results: the drawing exhibition board */
+.exhibition-board { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.exhibition .gallery-card.undercover .gallery-name .ellipsis { color: var(--accent); }
+.exhibition-round { margin-left: auto; flex: none; font-size: 11px; font-weight: 800; color: var(--faint); }
