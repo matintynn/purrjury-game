@@ -27,8 +27,9 @@ export const ROUND_TYPES = ['describe', 'draw', 'question'];
 export const GAME_STYLES = {
   classic: ['describe', 'describe'],
   doodle: ['draw', 'draw'],
+  questions: ['question', 'question'],
   mix: ['describe', 'draw'],
-  qa: ['describe', 'question'],
+  qadoodle: ['question', 'draw'],
   triple: ['describe', 'draw', 'question'],
 };
 export const DRAW_MS = Number(process.env.PURRJURY_DRAW_MS) || 75_000;
@@ -64,7 +65,8 @@ const EMPTY_GAME = {
   deadline: 0,   // draw / question rounds: when time runs out
   pending: {},   // draw / question rounds: playerId -> { text } or { drawId }, secret until 'show'
   drawings: {},  // drawId -> { s: strokes }; sent to phones on request, once revealed
-  questions: null, // { majority, undercover } when the game has a question round
+  questions: [], // one { round, majority, undercover } per question round
+  skipAsks: [],  // players who told the Room Master they've played these words before
   clues: [],     // [{ round, kind, playerId, text | drawId, ms }] public once revealed
   reactions: {}, // clue index -> { emoji: [playerIds] }
   chat: [],      // [{ id, playerId, text }] chat for this game
@@ -449,6 +451,11 @@ export function startGame(room, id) {
   if (room.players.length < MIN_PLAYERS) fail('You need at least ' + MIN_PLAYERS + ' players.');
   if (room.screen === 'lobby' && !room.players.every((p) => p.ready)) fail('Everyone has to tap Ready first.');
 
+  dealGame(room);
+}
+
+/* Fresh words, Undercover(s), turn order and questions. Used to start a game and to skip words. */
+function dealGame(room, keep = {}) {
   // New pair every game, no repeats until every pair in the pool has been played (then start over).
   const pool = wordPool(room.settings);
   if (!pool.length) fail('Pick at least one word pack or add your own pairs.');
@@ -472,9 +479,46 @@ export function startGame(room, id) {
     pairId: pair.id, category: pair.category, majority: pair.majority, undercover: pair.undercover,
     undercoverIds, sequence, rounds,
     pending: {}, drawings: {},
-    questions: rounds.includes('question') ? { ...pickOne(QUESTION_PAIRS) } : null,
+    questions: pickQuestions(rounds),
+    ...keep,
   };
   room.screen = 'reveal';
+}
+
+/* A different question pair for each question round. */
+function pickQuestions(rounds) {
+  const left = shuffle(QUESTION_PAIRS);
+  const out = [];
+  rounds.forEach((type, i) => { if (type === 'question') out.push({ round: i + 1, ...(left.pop() || pickOne(QUESTION_PAIRS)) }); });
+  return out;
+}
+const questionFor = (g, round) => (g.questions || []).find((q) => q.round === round) || null;
+
+/* ---------- skipping words someone has played before ---------- */
+const SKIP_SCREENS = ['reveal', 'describe', 'draw', 'question', 'discuss'];
+
+/* Anyone tells the Room Master "we've played these words before". */
+export function askSkip(room, id) {
+  if (!room.game || !SKIP_SCREENS.includes(room.screen)) fail('You can only skip words before the vote.');
+  player(room, id);
+  const g = room.game;
+  if (g.skipAsks.includes(id)) fail('The Room Master already knows. Hang tight!');
+  g.skipAsks = [...g.skipAsks, id];
+}
+
+/* The Room Master (or anyone, if the Room Master is offline) deals new words and starts over. */
+export function skipWords(room, id) {
+  requireHostOrHostAway(room, id);
+  if (!room.game || !SKIP_SCREENS.includes(room.screen)) fail('You can only skip words before the vote.');
+  dealGame(room, { chat: room.game.chat });
+  room.notice = 'New words! ' + player(room, id).name + ' skipped the old ones. Everyone look again.';
+}
+
+/* The Room Master keeps the words anyway. */
+export function keepWords(room, id) {
+  requireHostOrHostAway(room, id);
+  if (!room.game) fail('No game is running.');
+  room.game.skipAsks = [];
 }
 
 /* ---------- secret words: players look one at a time, in join order (host first) ---------- */
@@ -528,6 +572,7 @@ function beginRound(room, n) {
   const type = g.rounds[n - 1] || 'describe';
   g.round = n; g.turn = 0; g.done = {};
   g.pending = {}; g.phase = null; g.deadline = 0;
+  if (n === 1) room.notice = '';
   if (type === 'describe') {
     g.turnStartedAt = now + grace;
   } else {
@@ -546,14 +591,21 @@ function nextRoundOrDiscuss(room) {
 const wordOf = (g, id) => (isUndercover(g, id) ? g.undercover : g.majority);
 const saysOwnWord = (g, id, text) => norm(text).includes(norm(wordOf(g, id)));
 
+/* The room's clue length belongs to the talking styles (Classic, Questions): games with a drawing
+   round keep short phrases. It applies to described clues and question answers alike. */
+export const clueLimit = (settings, rounds) => (rounds.includes('draw') ? 0 : settings.clueWords || 0);
+function checkLength(room, text) {
+  const most = clueLimit(room.settings, room.game.rounds);
+  if (most && text.split(' ').length > most) fail(most === 1 ? 'Just one word in this room!' : 'Two words at most in this room!');
+}
+
 export function completeTurn(room, id, clue) {
   requireScreen(room, 'describe');
   const g = room.game;
   if (g.sequence[g.turn] !== id) fail("It's not your turn.");
   const text = cleanText(clue, CLUE_MAX);
   if (!text) fail('Type a short clue first.');
-  const most = room.settings.clueWords || 0;
-  if (most && text.split(' ').length > most) fail(most === 1 ? 'Just one word in this room!' : 'Two words at most in this room!');
+  checkLength(room, text);
   if (saysOwnWord(g, id, text)) fail("Your clue can't contain your word!");
   const now = Date.now();
   const ms = Math.max(0, now - (g.turnStartedAt || now)); // hidden timer: how long this clue took
@@ -612,6 +664,7 @@ export function submitAnswer(room, id, answer) {
   if (g.pending[id]) fail('Your answer is already in.');
   const text = cleanText(answer, ANSWER_MAX);
   if (!text) fail('Type an answer first.');
+  checkLength(room, text);
   if (saysOwnWord(g, id, text)) fail("Your answer can't contain your word!");
   g.pending = { ...g.pending, [id]: { text } };
   if (room.players.every((p) => g.pending[p.id])) showAnswers(room);
@@ -854,16 +907,19 @@ export function viewFor(room, pid) {
   if (g) {
     const showsWord = screen === 'reveal' ? g.viewing === pid && !g.revealed[pid] : true;
     const decided = screen === 'lastchance' || screen === 'results';
-    // your own question, from the start of the question round on (never the other one)
-    const qAt = g.rounds.indexOf('question') + 1;
-    const askedYet = g.questions && qAt > 0 && screen !== 'reveal' && (g.round > qAt || (g.round === qAt && screen !== 'describe' && screen !== 'draw'));
+    // your own question for this question round (never the other one)
+    const q = screen === 'question' ? questionFor(g, g.round) : null;
+    const host = isHostId(room, pid);
     game = {
       rounds: g.rounds,
       phase: g.phase,
       msLeft: g.phase === 'answer' ? Math.max(0, g.deadline - Date.now()) : 0,
       roundMs: screen === 'draw' ? DRAW_MS : ANSWER_MS,
       submittedIds: g.phase === 'answer' ? Object.keys(g.pending) : [],
-      myQuestion: askedYet ? (isUndercover(g, pid) ? g.questions.undercover : g.questions.majority) : null,
+      myQuestion: q ? (isUndercover(g, pid) ? q.undercover : q.majority) : null,
+      // The Room Master sees who asked to skip; everyone sees whether they asked.
+      skipAsks: host ? g.skipAsks : [],
+      skipAsked: g.skipAsks.includes(pid),
       sequence: g.sequence,
       round: g.round,
       turn: g.turn,
@@ -897,7 +953,7 @@ export function viewFor(room, pid) {
         awarded: g.awarded || {},
         speeds: g.speeds || [],
         quickest: g.quickest || [],
-        questions: g.questions,
+        questions: g.questions || [],
       } : null,
     };
   }
@@ -948,7 +1004,11 @@ export function upgradeRoom(room) {
     g.rounds = g.rounds || ['describe', 'describe'];
     g.pending = g.pending || {};
     g.drawings = g.drawings || {};
-    if (g.questions === undefined) g.questions = null;
+    if (!Array.isArray(g.questions)) {
+      const qAt = g.rounds.indexOf('question') + 1;
+      g.questions = g.questions && qAt ? [{ round: qAt, ...g.questions }] : [];
+    }
+    g.skipAsks = g.skipAsks || [];
   }
   return room;
 }

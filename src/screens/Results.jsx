@@ -72,11 +72,16 @@ export default function Results({ ctx, onLeave }) {
       <div className="muted" style={{ textAlign: 'center', fontSize: 13 }}>
         Category: <b style={{ color: 'var(--cream)' }}>{r.category}</b>
       </div>
-      {r.questions && (
+      {r.questions && r.questions.length > 0 && (
         <div className="card stack" style={{ gap: 8 }}>
-          <div style={{ fontWeight: 800, fontSize: 15 }}>❓ The questions</div>
-          <div className="question-card small"><span className="question-label">everyone else</span>{r.questions.majority}</div>
-          <div className="question-card small undercover"><span className="question-label">{two ? 'the Undercovers' : 'the Undercover'}</span>{r.questions.undercover}</div>
+          <div style={{ fontWeight: 800, fontSize: 15 }}>❓ The question{r.questions.length > 1 ? 's' : ''}</div>
+          {r.questions.map((q) => (
+            <div key={q.round} className="stack" style={{ gap: 6 }}>
+              {r.questions.length > 1 && <div className="caption">Round {q.round}</div>}
+              <div className="question-card small"><span className="question-label">everyone else</span>{q.majority}</div>
+              <div className="question-card small undercover"><span className="question-label">{two ? 'the Undercovers' : 'the Undercover'}</span>{q.undercover}</div>
+            </div>
+          ))}
         </div>
       )}
 

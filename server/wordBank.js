@@ -1,3 +1,5 @@
+import { MORE } from './wordBankMore.js';
+
 /* Word bank, grouped into packs the Room Master can switch on and off.
    A pair can sit in more than one pack. The 10 original pairs from the prototype are first. */
 
@@ -7,6 +9,7 @@ export const PACKS = [
   { id: 'food', emoji: '🍕', name: 'Food & Drinks', desc: 'Snacks, meals and sips' },
   { id: 'kids', emoji: '🧸', name: 'Kids-safe', desc: 'Family friendly, nothing awkward' },
   { id: 'spicy', emoji: '🌶️', name: 'Spicy', desc: 'Dating, parties and nights out (PG-13)' },
+  { id: 'body', emoji: '🦴', name: 'Body Parts', desc: 'Elbows, eyelashes, burps and bruises' },
 ];
 export const DEFAULT_PACKS = ['classic', 'genz', 'food'];
 
@@ -105,6 +108,6 @@ const RAW = [
 const slug = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
 
 /* Every pair gets a stable id so "already played" survives a server restart. */
-export const WORD_BANK = RAW.map((p) => ({ ...p, id: slug(p.majority) + '--' + slug(p.undercover) }));
+export const WORD_BANK = [...RAW, ...MORE].map((p) => ({ ...p, id: slug(p.majority) + '--' + slug(p.undercover) }));
 
 export const packSize = (id) => WORD_BANK.filter((p) => p.packs.includes(id)).length;

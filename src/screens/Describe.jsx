@@ -2,13 +2,14 @@ import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
 import ClueReactions from '../components/ClueReactions.jsx';
 import { NudgeButton } from '../components/Nudge.jsx';
+import { clueLimitOn } from '../components/RoomSettings.jsx';
 
 export default function Describe({ ctx }) {
   const { g, me, view, accent, act, error, busy, nameOf, avatarOf, labelOf } = ctx;
   const [peek, setPeek] = useState(false);
   const [clue, setClue] = useState('');
   // The room's clue length: 1 word, up to 2 words, or a short phrase (0)
-  const most = view.room.settings.clueWords || 0;
+  const most = clueLimitOn(view.game.rounds) ? view.room.settings.clueWords || 0 : 0;
   const words = clue.trim() ? clue.trim().split(/\s+/).length : 0;
   const tooLong = most > 0 && words > most;
   const submitClue = async (e) => {

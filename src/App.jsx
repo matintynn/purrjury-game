@@ -23,6 +23,7 @@ import LastChance from './screens/LastChance.jsx';
 import Setup from './screens/Setup.jsx';
 import VoteReveal from './components/VoteReveal.jsx';
 import SettingsMenu from './components/SettingsMenu.jsx';
+import { SkipBanner, SkipButton, SKIP_SCREENS } from './components/SkipWords.jsx';
 import { play } from './sound.js';
 import useGameSounds from './useGameSounds.js';
 
@@ -194,7 +195,8 @@ export default function App() {
     else if (view.screen === 'tie') body = <Tie ctx={ctx} />;
     else if (view.screen === 'lastchance') body = <LastChance ctx={ctx} />;
     else if (view.screen === 'results') body = <Results ctx={ctx} onLeave={leaveRoom} />;
-    if (view.screen !== 'lobby') body = <>{<Offline ctx={ctx} onLeave={leaveRoom} />}{view.notice && view.screen !== 'results' && <div role="status" className="pill" style={{ display: 'block', textTransform: 'none', textAlign: 'center', color: 'var(--yellow)', marginBottom: 14 }}>{view.notice}</div>}{body}</>;
+    const skippable = !inSetup && !editing && SKIP_SCREENS.includes(view.screen);
+    if (view.screen !== 'lobby') body = <>{<Offline ctx={ctx} onLeave={leaveRoom} />}{view.notice && view.screen !== 'results' && <div role="status" className="pill" style={{ display: 'block', textTransform: 'none', textAlign: 'center', color: 'var(--yellow)', marginBottom: 14 }}>{view.notice}</div>}{skippable && <SkipBanner ctx={ctx} />}{body}{skippable && <SkipButton key={view.screen} ctx={ctx} />}</>;
   }
 
   return (

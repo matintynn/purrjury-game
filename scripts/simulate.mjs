@@ -496,7 +496,7 @@ try {
   {
     const ps = await readyRoom(['Q1', 'Q2', 'Q3', 'Q4']);
     const [h] = ps;
-    assert.ok((await h.send('settings:update', { patch: { rounds: ['question'] } })).ok);
+    assert.ok((await h.send('settings:update', { patch: { rounds: ['question', 'question'], clueWords: 2 } })).ok);
     assert.ok((await h.send('game:start')).ok);
     await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
     assert.ok(ps.every((p) => p.state.game.myQuestion === null));
@@ -508,19 +508,76 @@ try {
     assert.notEqual(uc.state.game.myQuestion, others[0].state.game.myQuestion);
     assert.ok(ps.every((p) => !JSON.stringify(p.state).includes(p === uc ? others[0].state.game.myQuestion : uc.state.game.myQuestion)));
     ok('question round: everyone gets the same question, the Undercover a twin, nobody sees the other one');
-    assert.match((await uc.send('answer:submit', { text: 'it is ' + uc.state.game.myWord })).error, /can't contain your word/);
-    for (const p of ps) assert.ok((await p.send('answer:submit', { text: 'answer from ' + p.label })).ok);
+    assert.match((await uc.send('answer:submit', { text: 'it ' + uc.state.game.myWord })).error, /can't contain your word/);
+    assert.match((await uc.send('answer:submit', { text: 'three whole words' })).error, /Two words at most/);
+    ok('the room\'s clue length applies to answers too');
+    for (const p of ps) assert.ok((await p.send('answer:submit', { text: 'from ' + p.label })).ok);
     await Promise.all(ps.map((p) => p.until((s) => s.game.phase === 'show')));
     assert.equal(h.state.game.clues.filter((c) => c.kind === 'answer').length, 4);
     ok('answers are revealed together once everyone has answered');
+    const q1 = others[0].state.game.myQuestion;
+    assert.ok((await h.send('round:next')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'question' && s.game.round === 2 && s.game.myQuestion)));
+    assert.notEqual(others[0].state.game.myQuestion, q1);
+    assert.notEqual(uc.state.game.myQuestion, others[0].state.game.myQuestion);
+    ok('Questions style: round 2 asks a different question (the Undercover still gets a twin)');
+    for (const p of ps) assert.ok((await p.send('answer:submit', { text: 'again ' + p.label })).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.game.phase === 'show')));
     assert.ok((await h.send('round:next')).ok);
     await Promise.all(ps.map((p) => p.until((s) => s.screen === 'discuss')));
+    assert.ok(ps.every((p) => p.state.game.myQuestion === null));
     assert.ok((await h.send('vote:open')).ok);
     for (const p of ps) assert.ok((await p.send('vote:lock', { targetId: p === others[0] ? others[1].state.me : others[0].state.me })).ok);
     const res = await finish(ps);
-    assert.ok(res.questions && res.questions.majority && res.questions.undercover);
-    ok('results show both questions');
+    assert.equal(res.questions.length, 2);
+    assert.ok(res.questions.every((q) => q.majority && q.undercover));
+    ok('results show both questions of each round');
     ps.forEach((p) => p.s.disconnect());
+  }
+
+  console.log('Skipping words');
+  {
+    const ps = await readyRoom(['SK1', 'SK2', 'SK3']);
+    const [h, a, b] = ps;
+    assert.ok((await h.send('game:start')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal')));
+    await revealAll(ps);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'describe')));
+    const sp = ps.find((p) => p.state.me === h.state.game.sequence[0]);
+    assert.ok((await sp.send('turn:done', { clue: 'hmm' })).ok);
+    assert.ok((await a.send('chat:send', { text: 'played this one!' })).ok);
+    assert.match((await a.send('words:skip')).error, /Room Master/);
+    assert.ok((await a.send('skip:ask')).ok);
+    assert.match((await a.send('skip:ask')).error, /already knows/);
+    await h.until((s) => s.game.skipAsks.includes(a.state.me));
+    await a.until((s) => s.game.skipAsked);
+    assert.deepEqual(b.state.game.skipAsks, []);
+    ok('any player can tell the Room Master they\'ve played these words; only the Room Master sees who');
+    assert.ok((await h.send('words:keep')).ok);
+    await h.until((s) => s.game.skipAsks.length === 0);
+    ok('the Room Master can keep the words anyway');
+    const oldWords = new Set(ps.map((p) => p.state.game.myWord));
+    assert.ok((await b.send('skip:ask')).ok);
+    assert.ok((await h.send('words:skip')).ok);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'reveal' && s.game.clues.length === 0)));
+    assert.ok(ps.every((p) => Object.keys(p.state.game.revealed).length === 0 && p.state.game.skipAsks.length === 0));
+    assert.ok(h.state.game.chat.some((m) => m.text === 'played this one!'));
+    assert.match(h.state.notice, /New words/);
+    await revealAll(ps);
+    await Promise.all(ps.map((p) => p.until((s) => s.screen === 'describe' && s.game.myWord)));
+    const newWords = new Set(ps.map((p) => p.state.game.myWord));
+    assert.notDeepEqual([...newWords].sort(), [...oldWords].sort());
+    assert.ok(!h.state.notice);
+    ok('skipping deals a new pair: everyone looks again, clues reset, chat kept');
+    ps.forEach((p) => p.s.disconnect());
+  }
+
+  console.log('Word packs');
+  {
+    const { PACKS, packSize } = await import('../server/wordBank.js');
+    assert.ok(PACKS.some((p) => p.id === 'body'));
+    for (const p of PACKS) assert.ok(packSize(p.id) >= 100, p.id + ' has ' + packSize(p.id) + ' pairs');
+    ok('every word pack (Body Parts too) has at least 100 pairs');
   }
 
   console.log('Room Master gone mid-game');

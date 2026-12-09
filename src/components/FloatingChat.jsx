@@ -80,7 +80,7 @@ function useResizableBox(panelRef) {
 /* The game chat, floating over the bottom of the screen. Open by default; closes to a bubble
    that still shows new messages and who is typing. */
 export default function FloatingChat({ ctx, screen, yourMove = false }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false); // closed until a player taps the chat button
   // When it's your move (look at your word, give a clue, vote), fold the chat away so it
   // can't cover the button you need. Tap the bubble to bring it back.
   // It opens again afterwards, unless you closed it yourself.

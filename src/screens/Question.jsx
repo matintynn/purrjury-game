@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import Avatar from '../components/Avatar.jsx';
+import { clueLimitOn } from '../components/RoomSettings.jsx';
 import { RoundHeader, DoneStrip, WordPeek, ReactionRow, NextRoundButton } from '../components/RoundBits.jsx';
 
 /* Question round: everyone answers a question about their own word at once (the Undercover's
    question is a sneaky twin). Then every answer is shown together. */
 export default function Question({ ctx }) {
-  const { g, me, act, busy, error, labelOf, avatarOf } = ctx;
+  const { g, me, act, busy, error, labelOf, avatarOf, view } = ctx;
   const [answer, setAnswer] = useState('');
+  // The room's answer length: 1 word, up to 2 words, or a short phrase (0)
+  const most = clueLimitOn(g.rounds) ? view.room.settings.clueWords || 0 : 0;
+  const words = answer.trim() ? answer.trim().split(/\s+/).length : 0;
+  const tooLong = most > 0 && words > most;
   const done = (g.submittedIds || []).includes(me.id);
 
   if (g.phase === 'show') {
@@ -49,8 +54,12 @@ export default function Question({ ctx }) {
         <form onSubmit={submit} className="card stack" style={{ gap: 10 }}>
           <label htmlFor="pj-answer" style={{ fontWeight: 800 }}>Your answer</label>
           <input id="pj-answer" value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={50} autoComplete="off" autoFocus
-            placeholder="Keep it short and sneaky" />
-          <button type="submit" className="btn" style={{ background: 'var(--teal)' }} disabled={busy || !answer.trim()}>Send answer</button>
+            aria-describedby="pj-answer-rule" aria-invalid={tooLong || undefined}
+            placeholder={most === 1 ? 'Just one word.' : most === 2 ? 'One or two words.' : 'Keep it short and sneaky'} />
+          {most > 0 && <div id="pj-answer-rule" className={'caption' + (tooLong ? ' clue-rule-bad' : '')}>
+            {tooLong ? (most === 1 ? 'Just one word in this room!' : 'Two words at most in this room!') : words + ' of ' + most + ' word' + (most === 1 ? '' : 's')}
+          </div>}
+          <button type="submit" className="btn" style={{ background: 'var(--teal)' }} disabled={busy || !answer.trim() || tooLong}>Send answer</button>
           {error && <div role="alert" className="error">{error}</div>}
         </form>
       )}

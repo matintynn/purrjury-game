@@ -228,6 +228,9 @@ io.on('connection', (socket) => {
   act('draw:submit', (room, pid, { drawing }) => G.submitDrawing(room, pid, drawing));
   act('answer:submit', (room, pid, { text }) => G.submitAnswer(room, pid, text));
   act('round:next', (room, pid) => G.nextRound(room, pid));
+  act('skip:ask', (room, pid) => G.askSkip(room, pid));
+  act('words:skip', (room, pid) => G.skipWords(room, pid));
+  act('words:keep', (room, pid) => G.keepWords(room, pid));
 
   // Drawings are sent on request (not in every state update): only ones already revealed.
   socket.on('drawings:get', (payload, ack) => {
