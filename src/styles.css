@@ -950,15 +950,18 @@ input.check:disabled { cursor: not-allowed; }
 
 /* setup: game style and clue length */
 .style-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-/* three cards a row on phones too: smaller type so the names fit */
+/* phones: two cards a row with slightly smaller type; very small screens: one card a row */
 @media (max-width: 560px) {
-  .pack-grid, .style-grid { gap: 8px; }
-  .pack-grid .pack-card, .style-grid .pack-card { padding: 10px 9px 9px; border-radius: 15px; border-width: 2.5px; }
-  .pack-grid .pack-name, .style-grid .pack-name { font-size: 15px; overflow-wrap: anywhere; }
-  .pack-grid .pack-desc, .style-grid .pack-desc { font-size: 11.5px; }
-  .pack-grid .pack-count { font-size: 10.5px; }
-  .style-icons { font-size: 17px; }
-  .pack-check { width: 28px; height: 28px; font-size: 15px; top: -10px; right: -8px; }
+  .pack-grid, .style-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pack-grid .pack-card, .style-grid .pack-card { padding: 12px 12px 11px; border-radius: 16px; }
+  .pack-grid .pack-name, .style-grid .pack-name { font-size: 18px; overflow-wrap: anywhere; }
+  .pack-grid .pack-desc, .style-grid .pack-desc { font-size: 12.5px; }
+  .style-icons { font-size: 19px; }
+  .pack-check { width: 30px; height: 30px; font-size: 16px; top: -10px; right: -8px; }
+}
+@media (max-width: 360px) {
+  .pack-grid, .style-grid { grid-template-columns: minmax(0, 1fr); }
+  .pack-grid .pack-name, .style-grid .pack-name { font-size: 19px; }
 }
 .style-icons { display: flex; gap: 4px; font-size: 22px; margin-bottom: 2px; }
 .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; background: var(--chip-idle); padding: 5px; border-radius: 18px; }
